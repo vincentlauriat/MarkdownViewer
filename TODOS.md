@@ -139,6 +139,8 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [ ] Vérifier à la main la réouverture des documents (« Open Selected ») et « Save a Copy… » après un arrêt forcé
 - [ ] La barre de recherche recouvre les boutons des bandeaux (images distantes, fichier supprimé)
 - [ ] FileWatcher : un lien symbolique parent redirigé pendant l'attente n'est pas détecté
+- [ ] FileWatcher : le retour d'un fichier dans un dossier illisible n'est pas détecté (limite système ; ⌘R actualise)
+- [ ] Brouillons : une session qui disparaît pendant le listage ne doit pas l'interrompre ; distinguer une erreur de lecture passagère d'un brouillon endommagé
 
 ## Dette technique & qualité (identifiée le 2026-07-02, socle livré le 2026-07-02 — branch `chore/quality-foundation`)
 

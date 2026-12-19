@@ -14,7 +14,7 @@ final class FileWatcher {
     private let onChange: () -> Void
 
     init(url: URL, onChange: @escaping () -> Void) {
-        self.url = url
+        self.url = url.standardizedFileURL
         self.onChange = onChange
         start()
     }
@@ -50,7 +50,7 @@ final class FileWatcher {
         waiting = true
         // Entries appear in the closest existing folder. Folders above it send
         // it no event when they are renamed or removed, so watch those too.
-        var missing = url.standardizedFileURL
+        var missing = url
         var folder = missing
         while folder.pathComponents.count > 1 {
             folder.deleteLastPathComponent()
