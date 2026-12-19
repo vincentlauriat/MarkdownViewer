@@ -142,6 +142,12 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [ ] FileWatcher : le retour d'un fichier dans un dossier illisible n'est pas détecté (limite système ; ⌘R actualise)
 - [ ] Brouillons : une session qui disparaît pendant le listage ne doit pas l'interrompre ; distinguer une erreur de lecture passagère d'un brouillon endommagé
 
+## v0.11.0 (livrée le 2026-12-19) — suites
+
+- [ ] `release.sh` : construire le DMG hors de `release/` et ne l'y déplacer qu'après notarisation et signature Sparkle vérifiées
+- [ ] `release.sh` : exiger `status: Accepted`, lancer `spctl` sur l'app du DMG, refuser un `CFBundleVersion` qui n'augmente pas
+- [ ] lauriat.fr : compléter la page MarkdownViewer (marché, concurrents, gains, description technique)
+
 ## Dette technique & qualité (identifiée le 2026-07-02, socle livré le 2026-07-02 — branch `chore/quality-foundation`)
 
 - [x] Supprimer les projets périmés `MarkdownViewer 2.xcodeproj` / `MarkdownViewer 3.xcodeproj`
