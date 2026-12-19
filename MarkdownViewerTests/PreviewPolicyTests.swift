@@ -135,10 +135,22 @@ final class PreviewPolicyTests: XCTestCase {
         A["<img src=x onerror=window.pwned=1>"]-->B
         click B "javascript:window.pwned=1"
         ```
+
+        ```mermaid
+        ---
+        config:
+          securityLevel: loose
+          dompurifyConfig:
+            ADD_ATTR: ["onerror"]
+        ---
+        graph TD
+        A["<img src=x onerror=window.pwned=1>"]-->B
+        click B "javascript:window.pwned=1"
+        ```
         """#
         _ = try await view.callAsyncJavaScript("renderMarkdown(input); await window.renderReady; return true",
                                                arguments: ["input": hostile], in: nil, contentWorld: .page)
-        try await check("!!document.querySelector('.mermaid svg')")
+        try await check("document.querySelectorAll('.mermaid svg').length === 2")
         try await check("!window.pwned && !document.querySelector('#content script, #content [onerror]')")
         try await check("!/javascript:/i.test(document.getElementById('content').innerHTML)")
         try await check("window.DOMPurify = undefined; renderMarkdown('# Raw'); document.querySelector('pre').textContent === '# Raw' && !document.querySelector('h1')")
