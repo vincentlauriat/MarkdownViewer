@@ -6,7 +6,7 @@ import Foundation
 /// lock-step with the `md-heading-N` ids that `web/render.js` assigns after
 /// rendering: the outline menu is built in Swift but the scroll is performed in JS
 /// purely by index number.
-struct OutlineHeading: Identifiable {
+struct OutlineHeading: Identifiable, Sendable {
     let id: Int
     let level: Int
     let title: String
@@ -27,7 +27,11 @@ enum MarkdownOutline {
     // MARK: - Headings
 
     static func headings(in text: String) -> [OutlineHeading] {
-        let lines = stripFrontmatter(text)
+        headings(inBody: stripFrontmatter(text))
+    }
+
+    static func headings(inBody body: String) -> [OutlineHeading] {
+        let lines = body
             .components(separatedBy: "\n")
             .map { $0.hasSuffix("\r") ? String($0.dropLast()) : $0 }
 
@@ -166,5 +170,32 @@ enum MarkdownOutline {
         guard let marker = core.first, marker == "=" || marker == "-" else { return nil }
         guard core.allSatisfy({ $0 == marker }) else { return nil }
         return marker == "=" ? 1 : 2
+    }
+}
+
+/// Keep the outline and statistics in one snapshot for a single source revision.
+struct DocumentAnalysis: Sendable {
+    let headings: [OutlineHeading]
+    let words: Int
+    let hasFrontmatter: Bool
+
+    static func analyze(_ text: String) async throws -> Self {
+        try Task.checkCancellation()
+        let range = WebPipeline.frontmatterRange(text)
+        let body = range.map { (text as NSString).substring(from: $0.upperBound) } ?? text
+        var words = 0
+        var inWord = false
+        for character in body {
+            if character.isWhitespace {
+                inWord = false
+            } else if !inWord {
+                words += 1
+                inWord = true
+            }
+        }
+        try Task.checkCancellation()
+        let headings = MarkdownOutline.headings(inBody: body)
+        try Task.checkCancellation()
+        return Self(headings: headings, words: words, hasFrontmatter: range != nil)
     }
 }

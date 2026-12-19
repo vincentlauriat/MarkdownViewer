@@ -1,0 +1,61 @@
+import WebKit
+
+enum PreviewPolicy {
+    @MainActor static func configuration() -> WKWebViewConfiguration {
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        config.preferences.javaScriptCanOpenWindowsAutomatically = false
+        #if os(iOS)
+        config.dataDetectorTypes = []
+        #endif
+        return config
+    }
+
+    static func isBundle(_ url: URL?, root: URL?) -> Bool {
+        guard let url, let root, url.isFileURL, url.host?.isEmpty != false else { return false }
+        return url.standardizedFileURL.path == root.appendingPathComponent("index.html").standardizedFileURL.path
+    }
+
+    static func webLink(_ url: URL, permitHTTP: Bool = false) -> Bool {
+        guard let scheme = url.scheme?.lowercased(), scheme == "https" || (permitHTTP && scheme == "http"),
+              let host = url.host, !host.isEmpty, url.user == nil, url.password == nil else { return false }
+        return true
+    }
+
+    /// Resolve only relative paths inside the directory containing the open document.
+    static func local(_ reference: String, document: URL?, extensions: Set<String>) -> URL? {
+        guard let document, document.isFileURL,
+              let parts = URLComponents(string: reference), parts.scheme == nil, parts.host == nil,
+              !parts.path.isEmpty, !parts.path.hasPrefix("/"), !parts.path.contains("\0") else { return nil }
+        let folder = document.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL
+        let file = folder.appendingPathComponent(parts.path).standardizedFileURL.resolvingSymlinksInPath()
+        guard file.pathComponents.starts(with: folder.pathComponents),
+              extensions.contains(file.pathExtension.lowercased()),
+              (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { return nil }
+        return file
+    }
+}
+
+
+extension WKWebView {
+    @MainActor func waitForPreview(includingImages: Bool = false) async throws {
+        let ready = try await callAsyncJavaScript("""
+            const active = window.renderReady;
+            if (!active) return false;
+            const complete = async () => {
+                await active;
+                if (images) {
+                    const pending = Array.from(document.images).map(img => {
+                        img.loading = 'eager';
+                        return img.decode();
+                    });
+                    await Promise.allSettled(pending);
+                    await document.fonts.ready;
+                }
+                return window.renderReady === active;
+            };
+            return await Promise.race([complete(), new Promise(resolve => setTimeout(() => resolve(false), 15000))]);
+            """, arguments: ["images": includingImages], in: nil, contentWorld: .page) as? Bool
+        guard ready == true else { throw CocoaError(.fileReadUnknown) }
+    }
+}

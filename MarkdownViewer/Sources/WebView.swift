@@ -19,6 +19,10 @@ struct WebView: NSViewRepresentable {
 
     var commands = NotificationCenter()
     var showFrontmatter = false
+    var fileURL: URL?
+    var imagePolicy: ImagePolicy = .block
+    var allowHTTP = false
+    var reading = StoredReading()
 
     func makeCoordinator() -> Coordinator { Coordinator(commands: commands) }
 
@@ -30,12 +34,10 @@ struct WebView: NSViewRepresentable {
     }
 
     func updateNSView(_ webView: WKWebView, context: Context) {
-        context.coordinator.documentMarkdown = markdown
-        context.coordinator.lastFrontmatterVisible = showFrontmatter
+        context.coordinator.update(self)
         if context.coordinator.themeOverride != theme {
             context.coordinator.setThemeOverride(theme)
         }
-        context.coordinator.flush()
         if abs(webView.pageZoom - CGFloat(zoom)) > 0.001 {
             webView.pageZoom = CGFloat(zoom)
         }
@@ -49,6 +51,10 @@ struct WebView: UIViewRepresentable {
 
     var commands = NotificationCenter()
     var showFrontmatter = false
+    var fileURL: URL?
+    var imagePolicy: ImagePolicy = .block
+    var allowHTTP = false
+    var reading = StoredReading()
 
     func makeCoordinator() -> Coordinator { Coordinator(commands: commands) }
 
@@ -58,19 +64,18 @@ struct WebView: UIViewRepresentable {
     }
 
     func updateUIView(_ webView: WKWebView, context: Context) {
-        context.coordinator.documentMarkdown = markdown
-        context.coordinator.lastFrontmatterVisible = showFrontmatter
+        context.coordinator.update(self)
         if context.coordinator.themeOverride != theme {
             context.coordinator.setThemeOverride(theme)
         }
-        context.coordinator.flush()
     }
 }
 #endif
 
 extension WebView {
     fileprivate func configureWebView(context: Context) -> WKWebView {
-        let config = WKWebViewConfiguration()
+        let config = PreviewPolicy.configuration()
+        config.setURLSchemeHandler(context.coordinator.images, forURLScheme: "mdasset")
         #if os(macOS) && DEBUG
         // Web Inspector (private WebKit KVC switch) — Debug builds only.
         config.preferences.setValue(true, forKey: "developerExtrasEnabled")
@@ -129,7 +134,14 @@ extension WebView {
     @MainActor
     final class Coordinator: NSObject, WKNavigationDelegate {
         weak var webView: WKWebView?
-        var documentMarkdown: String = ""
+        private(set) var documentMarkdown: String = ""
+        let images = PreviewImages()
+        private var documentURL: URL?
+        private var imagePolicy = ImagePolicy.block
+        private var allowHTTP = false
+        private var reading = StoredReading()
+        private var pendingRender: Task<Void, Never>?
+        private var generation = 0
         var themeOverride: RenderTheme = .auto
         let commands: NotificationCenter
 
@@ -189,7 +201,7 @@ extension WebView {
             let theme = themeOverride.cssName(systemIsDark: systemIsDark)
             webView.evaluateJavaScript("window.setTheme && window.setTheme('\(theme)')") { _, error in
                 if let error {
-                    log.error("setTheme failed: \(error.localizedDescription, privacy: .public)")
+                    log.error("setTheme failed: \(error.localizedDescription, privacy: .private)")
                 }
             }
             #if os(macOS)
@@ -239,6 +251,7 @@ extension WebView {
 
         func webView(_ webView: WKWebView, didFinish _: WKNavigation!) {
             bundleReady = true
+            applyReadingStyle()
             applyTheme()
             flush()
             #if os(macOS)
@@ -246,15 +259,59 @@ extension WebView {
             #endif
         }
 
+        private func applyReadingStyle() {
+            guard bundleReady else { return }
+            webView?.evaluateJavaScript("window.setReadingStyle(\(reading.rawValue))")
+        }
+
+        func update(_ view: WebView) {
+            if reading != view.reading {
+                reading = view.reading
+                applyReadingStyle()
+            }
+            let textChanged = !documentMarkdown.utf8.elementsEqual(view.markdown.utf8)
+            let policyChanged = imagePolicy != view.imagePolicy || documentURL != view.fileURL
+            let visibilityChanged = lastFrontmatterVisible != view.showFrontmatter
+            allowHTTP = view.allowHTTP
+            documentURL = view.fileURL
+            imagePolicy = view.imagePolicy
+            images.configure(document: documentURL, remote: imagePolicy == .allow)
+            documentMarkdown = view.markdown
+            lastFrontmatterVisible = view.showFrontmatter
+            guard bundleReady else { return }
+            if visibilityChanged {
+                webView?.evaluateJavaScript("window.setFrontmatterVisible(\(lastFrontmatterVisible))")
+            }
+            if policyChanged {
+                flush()
+            } else if textChanged {
+                pendingRender?.cancel()
+                pendingRender = Task { [weak self] in
+                    try? await Task.sleep(nanoseconds: 140_000_000)
+                    if !Task.isCancelled { self?.flush() }
+                }
+            }
+        }
+
+        func flushPending() {
+            if pendingRender != nil { flush() }
+        }
+
         func flush() {
+            pendingRender?.cancel()
+            pendingRender = nil
+            generation += 1
+            let current = generation
             guard bundleReady, let webView else { return }
             let payload = WebPipeline.encodeForJS(documentMarkdown)
             let visible = lastFrontmatterVisible ? "true" : "false"
             webView.evaluateJavaScript(
-                "window.setFrontmatterVisible && window.setFrontmatterVisible(\(visible)); window.renderMarkdown(\(payload))"
-            ) { _, error in
+                "window.setFrontmatterVisible && window.setFrontmatterVisible(\(visible)); window.renderMarkdown(\(payload), '\(imagePolicy.rawValue)')"
+            ) { [weak self] result, error in
+                guard let self, self.generation == current else { return }
+                self.commands.post(name: .remoteImagesDetected, object: result as? Bool ?? false)
                 if let error {
-                    log.error("renderMarkdown failed: \(error.localizedDescription, privacy: .public)")
+                    log.error("renderMarkdown failed: \(error.localizedDescription, privacy: .private)")
                 }
             }
         }
@@ -277,6 +334,20 @@ extension WebView {
 
         private func printDocument() {
             guard let webView, isActiveWebView() else { return }
+            flushPending()
+            Task {
+                do {
+                    try await webView.waitForPreview(includingImages: true)
+                    presentPrintPanel(webView)
+                } catch {
+                    #if os(macOS)
+                    NSApp.presentError(error)
+                    #endif
+                }
+            }
+        }
+
+        private func presentPrintPanel(_ webView: WKWebView) {
             #if os(macOS)
             let info = NSPrintInfo.shared
             info.topMargin = 36; info.bottomMargin = 36
@@ -318,7 +389,7 @@ extension WebView {
             guard let webView, isActiveWebView() else { return }
             webView.evaluateJavaScript("window.scrollToHeadingIndex && window.scrollToHeadingIndex(\(index))") { _, error in
                 if let error {
-                    log.error("scrollToHeadingIndex failed: \(error.localizedDescription, privacy: .public)")
+                    log.error("scrollToHeadingIndex failed: \(error.localizedDescription, privacy: .private)")
                 }
             }
         }
@@ -336,7 +407,7 @@ extension WebView {
             config.wraps = true
             webView.find(q, configuration: config) { result in
                 if !result.matchFound {
-                    log.debug("find: no match for \(q, privacy: .public)")
+                    log.debug("find: no match for \(q, privacy: .private)")
                 }
             }
         }
@@ -356,18 +427,41 @@ extension WebView {
             decidePolicyFor navigationAction: WKNavigationAction,
             decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
         ) {
-            if navigationAction.navigationType == .linkActivated,
-               let url = navigationAction.request.url
-            {
-                #if os(macOS)
-                NSWorkspace.shared.open(url)
-                #elseif os(iOS)
-                UIApplication.shared.open(url)
-                #endif
-                decisionHandler(.cancel)
+            guard let url = navigationAction.request.url else { decisionHandler(.cancel); return }
+            if navigationAction.navigationType == .other,
+               PreviewPolicy.isBundle(url, root: Bundle.main.resourceURL?.appendingPathComponent("web")) {
+                decisionHandler(.allow)
                 return
             }
-            decisionHandler(.allow)
+            decisionHandler(.cancel)
+            guard navigationAction.navigationType == .linkActivated else { return }
+            if url.scheme == "mdcopy", let index = Int(url.lastPathComponent), index >= 0 {
+                webView?.evaluateJavaScript("window.copyCode(\(index))") { value, _ in
+                    guard let text = value as? String else { return }
+                    #if os(macOS)
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(text, forType: .string)
+                    #else
+                    UIPasteboard.general.string = text
+                    #endif
+                }
+                return
+            }
+            if url.scheme == "mddoc",
+               let path = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first?.value,
+               let file = PreviewPolicy.local(path, document: documentURL, extensions: ["md", "markdown", "mdown"]) {
+                commands.post(name: .openRelativeDocument, object: file)
+                return
+            }
+            guard PreviewPolicy.webLink(url, permitHTTP: allowHTTP) || url.scheme?.lowercased() == "mailto" else {
+                commands.post(name: .linkBlocked, object: nil)
+                return
+            }
+            #if os(macOS)
+            NSWorkspace.shared.open(url)
+            #elseif os(iOS)
+            UIApplication.shared.open(url)
+            #endif
         }
 
         deinit {

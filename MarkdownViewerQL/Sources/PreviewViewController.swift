@@ -15,7 +15,7 @@ class PreviewViewController: NSViewController, QLPreviewingController, WKNavigat
     // MARK: - View
 
     override func loadView() {
-        webView = WKWebView(frame: .zero)
+        webView = WKWebView(frame: .zero, configuration: PreviewPolicy.configuration())
         webView.navigationDelegate = self
         view = webView
 
@@ -42,6 +42,13 @@ class PreviewViewController: NSViewController, QLPreviewingController, WKNavigat
 
     // MARK: - WKNavigationDelegate
 
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        let root = Bundle.main.resourceURL?.appendingPathComponent("web")
+        let permitted = action.navigationType == .other && PreviewPolicy.isBundle(action.request.url, root: root)
+        decisionHandler(permitted ? .allow : .cancel)
+    }
+
     func webView(_ webView: WKWebView, didFinish _: WKNavigation!) {
         bundleReady = true
         applyTheme()
@@ -58,18 +65,22 @@ class PreviewViewController: NSViewController, QLPreviewingController, WKNavigat
         let theme = isDark ? "dark" : "light"
         webView.evaluateJavaScript("window.setTheme && window.setTheme('\(theme)')") { _, error in
             if let error {
-                log.error("setTheme failed: \(error.localizedDescription, privacy: .public)")
+                log.error("setTheme failed: \(error.localizedDescription, privacy: .private)")
             }
         }
     }
 
     private func render(_ markdown: String, completion: @escaping (Error?) -> Void) {
         let payload = WebPipeline.encodeForJS(markdown)
-        webView.evaluateJavaScript("window.renderMarkdown(\(payload))") { _, error in
-            if let error {
-                log.error("renderMarkdown failed: \(error.localizedDescription, privacy: .public)")
+        Task {
+            do {
+                let _: Any? = try await webView.evaluateJavaScript("window.renderMarkdown(\(payload))")
+                try await webView.waitForPreview()
+                completion(nil)
+            } catch {
+                log.error("renderMarkdown failed: \(error.localizedDescription, privacy: .private)")
+                completion(error)
             }
-            completion(nil)
         }
     }
 }

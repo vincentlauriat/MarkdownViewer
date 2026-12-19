@@ -6,6 +6,10 @@ import WebKit
 @MainActor
 enum PreviewPDF {
     static func write(_ web: WKWebView, to url: URL) async throws {
+        let coordinator = web.navigationDelegate as? WebView.Coordinator
+        coordinator?.flushPending()
+        let initialText = coordinator?.documentMarkdown
+        try await web.waitForPreview(includingImages: true)
         let paper = NSPrintInfo.shared.paperSize
         let width = web.bounds.width
         let zoom = web.pageZoom
@@ -57,7 +61,6 @@ enum PreviewPDF {
               let context = CGContext(consumer: consumer, mediaBox: &box, nil) else {
             throw CocoaError(.fileWriteUnknown)
         }
-        let initialText = (web.navigationDelegate as? WebView.Coordinator)?.documentMarkdown
         for (start, end) in zip(edges, edges.dropFirst()) {
             let config = WKPDFConfiguration()
             let rect = CGRect(x: 0, y: start * zoom, width: width, height: (end - start) * zoom)

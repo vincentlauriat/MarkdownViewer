@@ -74,6 +74,7 @@ if [ ! -f "$VENDOR/markdown-it.min.js" ]; then
   echo "→ Vendor assets missing, downloading…"
   "$ROOT/Scripts/fetch-vendor.sh"
 fi
+"$ROOT/Scripts/verify-vendor.sh"
 
 # 3. Regenerate xcodeproj
 if ! command -v xcodegen >/dev/null 2>&1; then
@@ -220,19 +221,21 @@ xcrun stapler validate "$DMG"
 
 # 7. Sign the DMG with the Sparkle EdDSA key and generate / refresh
 # `appcast.xml` so the in-app updater (Sparkle 2) can serve this version.
-SPARKLE_VERSION="2.9.1"
-SPARKLE_TOOLS="$ROOT/.sparkle-tools"
+# Use the tools from the SwiftPM artifact already verified for this build.
+SPARKLE_TOOLS="$ROOT/build/SourcePackages/artifacts/sparkle/Sparkle"
 if [ ! -x "$SPARKLE_TOOLS/bin/sign_update" ]; then
-  echo "→ Fetching Sparkle $SPARKLE_VERSION tools (one-time setup)"
-  mkdir -p "$SPARKLE_TOOLS"
-  curl -fsSL "https://github.com/sparkle-project/Sparkle/releases/download/$SPARKLE_VERSION/Sparkle-$SPARKLE_VERSION.tar.xz" \
-    | tar -xJ -C "$SPARKLE_TOOLS"
+  echo "Missing SwiftPM Sparkle signing tool" >&2
+  exit 1
 fi
 
 echo "→ Signing $DMG with Sparkle EdDSA key"
 # `sign_update` returns: sparkle:edSignature="..." length="<bytes>"
 # (so we don't add `length=` ourselves on the <enclosure> — that would duplicate).
 SPARKLE_SIG_LINE=$("$SPARKLE_TOOLS/bin/sign_update" --account "MarkdownViewer" "$DMG")
+
+SIGNATURE=$(printf '%s' "$SPARKLE_SIG_LINE" | sed -n 's/.*sparkle:edSignature="\([^"]*\)".*/\1/p')
+test -n "$SIGNATURE"
+"$SPARKLE_TOOLS/bin/sign_update" --account "MarkdownViewer" --verify "$DMG" "$SIGNATURE"
 
 # Sparkle compares <sparkle:version> against the running app's CFBundleVersion
 # (a monotonically increasing build number), NOT against the marketing version.

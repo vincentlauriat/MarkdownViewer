@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src file:; style-src file: 'unsafe-inline'; font-src file:; img-src data: mdasset:; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; object-src 'none'">
+    <meta name="referrer" content="no-referrer">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Markdown Preview</title>
     <link rel="stylesheet" href="vendor/github-markdown.css">
@@ -84,6 +86,18 @@
             font-size: inherit;
         }
         body.hide-frontmatter .frontmatter { display: none; }
+        .code-tools-row { display: none; }
+        .code-tools .code-tools-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: var(--fgColor-muted, #777);
+            font: 12px ui-monospace, monospace;
+            margin: 0 0 6px;
+        }
+        .code-tools-row a { margin-left: auto; padding: 4px 8px; }
+        .wrap-code pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
+        @media print { .code-tools .code-tools-row { display: none; } }
     </style>
 </head>
 <body data-theme="light">
@@ -91,10 +105,6 @@
     <script src="vendor/dompurify.min.js"></script>
     <script src="vendor/markdown-it.min.js"></script>
     <script src="vendor/markdown-it-task-lists.min.js"></script>
-    <script src="vendor/highlight.min.js"></script>
-    <script src="vendor/katex.min.js"></script>
-    <script src="vendor/katex-auto-render.min.js"></script>
-    <script src="vendor/mermaid.min.js"></script>
     <script src="render.js"></script>
 </body>
 </html>

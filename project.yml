@@ -157,7 +157,8 @@ targets:
               - public.plain-text
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.vincent.MarkdownViewer
+        MDVIEWER_IOS_ID: com.vincent.MarkdownViewer
+        PRODUCT_BUNDLE_IDENTIFIER: "$(MDVIEWER_IOS_ID)"
         PRODUCT_NAME: MarkdownViewer
         MARKETING_VERSION: "0.10.0"
         CURRENT_PROJECT_VERSION: "7"
@@ -210,6 +211,20 @@ targets:
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/MarkdownViewer.app/Contents/MacOS/MarkdownViewer"
         BUNDLE_LOADER: "$(TEST_HOST)"
 
+  MarkdownViewerIOSTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: MarkdownViewerIOSTests
+    dependencies:
+      - target: MarkdownViewerIOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vincent.MarkdownViewer.IOSTests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/MarkdownViewer.app/MarkdownViewer"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+
 schemes:
   MarkdownViewer:
     build:
@@ -230,5 +245,9 @@ schemes:
         MarkdownViewerIOS: all
     run:
       config: Debug
+    test:
+      config: Debug
+      targets:
+        - MarkdownViewerIOSTests
     archive:
       config: Release

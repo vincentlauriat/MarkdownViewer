@@ -217,6 +217,34 @@ log show --predicate 'subsystem == "com.vincent.MarkdownViewer"' --info --last 1
 
 Debug builds are signed ad‑hoc (`CODE_SIGN_IDENTITY=-`), which is enough for local development. Published releases go through `Scripts/release.sh`, which re-signs everything with a Developer ID certificate + Hardened Runtime, notarizes and staples the DMG, then signs it with the Sparkle EdDSA key and regenerates `appcast.xml`.
 
+## Reading and privacy (in development)
+
+Use the palette menu → **Reading & Privacy** or Settings on macOS to adjust type,
+spacing, page width, code wrapping and the status bar. **Focus Mode** hides the
+secondary controls. Exit with Escape or the toolbar button.
+
+The bundled preview starts without remote images. Enable HTTPS images for the
+current window from the banner or choose a persistent policy in settings. Loading
+an image contacts its server. The loader rejects redirects and limits each file
+to 10 MiB. HTTP links require a separate opt-in. Local Markdown links and raster
+images must resolve inside the document directory and be readable by the app.
+Quick Look uses the offline renderer. Sparkle and the Help window use separate
+network connections. Very large documents (over 5 million UTF-16 code units)
+use a plain-text fallback.
+
+**iPhone Duo and iPad** — Split is available when the content area can fit both
+panes. A vertical division separates source and preview. A horizontal division
+places the editor below the preview on supported systems. When space runs out
+the editor stays visible and the preferred split returns when space permits.
+The iOS tests resize a real SwiftUI view and check the editor, selection and
+rendered HTML. Physical hinge transitions still need a separate hands-on check.
+
+**Build integrity** — Run `Scripts/verify-vendor.sh` to check the installed files,
+or `Scripts/fetch-vendor.sh --check-only` to verify a fresh download in a temporary
+directory. After reviewing an update, regenerate the web inventory with
+`python3 Scripts/web-sbom.py > Scripts/web-sbom.json`. The inventory covers the
+bundled web dependencies, not all transitive dependencies of the app.
+
 ## Document recovery (macOS, in development)
 
 When the disk version differs from your unsaved edits, compare both sources side by side.

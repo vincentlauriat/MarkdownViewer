@@ -1,0 +1,359 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "version": 1,
+  "components": [
+    {
+      "type": "library",
+      "name": "markdown-it",
+      "version": "14.1.0",
+      "purl": "pkg:npm/markdown-it@14.1.0"
+    },
+    {
+      "type": "library",
+      "name": "markdown-it-task-lists",
+      "version": "2.1.1",
+      "purl": "pkg:npm/markdown-it-task-lists@2.1.1"
+    },
+    {
+      "type": "library",
+      "name": "highlight.js",
+      "version": "11.10.0",
+      "purl": "pkg:npm/highlight.js@11.10.0"
+    },
+    {
+      "type": "library",
+      "name": "katex",
+      "version": "0.16.11",
+      "purl": "pkg:npm/katex@0.16.11"
+    },
+    {
+      "type": "library",
+      "name": "mermaid",
+      "version": "10.9.1",
+      "purl": "pkg:npm/mermaid@10.9.1"
+    },
+    {
+      "type": "library",
+      "name": "github-markdown-css",
+      "version": "5.6.1",
+      "purl": "pkg:npm/github-markdown-css@5.6.1"
+    },
+    {
+      "type": "library",
+      "name": "dompurify",
+      "version": "3.1.6",
+      "purl": "pkg:npm/dompurify@3.1.6"
+    },
+    {
+      "type": "file",
+      "name": "./dompurify.min.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c0845096a7c4a6741f362ac506c94c1c7d27dc603bcc1bf64a587f76f2dbe3a1"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "./fonts/KaTeX_AMS-Regular.woff2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0cdd387c9590a1a9f9794560022dbb59654a7d86f187aa0c81495ad42d3a7308"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "./fonts/KaTeX_Caligraphic-Bold.woff2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "de7701e42cf1f4cf0b766c03fb27977207eee2f4fd5d76fa82188406da43ea4c"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "./fonts/KaTeX_Caligraphic-Regular.woff2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5d53e70ad607c2352162dec9e0923fb54ecdafaccbf604cd8dcf7d00facb989b"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "./fonts/KaTeX_Fraktur-Bold.woff2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "74444efd593c005e3f4573b44524704c0af0a937fe911cca9e94068d0d140d3f"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "./fonts/KaTeX_Fraktur-Regular.woff2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "51814d270d06ff0255dba0799994fa4d8c84d11f09951d47595f4abb1f3602dc"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "./fonts/KaTeX_Main-Bold.woff2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0f60d1b897938ec918c8ce073092411baf9438f6739465693ff18b0f9d20b021"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "./fonts/KaTeX_Main-BoldItalic.woff2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "99cd42a3c072d918f2f44984a807cf7aa16e13545fd0875fc07c6c65f99e715b"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "./fonts/KaTeX_Main-Italic.woff2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "97479ca6cce906abc961ecac96faa5f9ca2e61b8e7670d475826bcdee9a7c267"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "./fonts/KaTeX_Main-Regular.woff2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c2342cd8b869e01752a9321dc17213fc40d4d04c79688c1d43f2cf316abd7866"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "./fonts/KaTeX_Math-BoldItalic.woff2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "dc47344dbb6cb5b655c8460d561f4df5f501b90c804ad3c6cec65fe322351ab1"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "./fonts/KaTeX_Math-Italic.woff2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7af58c5ec8f132a2ddde9027c6d7814decce4d3b822a11192a42a20e2e973264"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "./fonts/KaTeX_SansSerif-Bold.woff2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e99ae51144bf1232efcc1bfe5add36262c6866b0faab24fa75740e1b98577a62"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "./fonts/KaTeX_SansSerif-Italic.woff2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "00b26ac825e2095056396e0553b8ac26d3f8ad158c3826e28b4c45b385c4714a"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "./fonts/KaTeX_SansSerif-Regular.woff2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "68e8c73ef42afd3ccec58bf0fba302cce448938e7fc020a5e31f8a952eee1342"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "./fonts/KaTeX_Script-Regular.woff2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "036d4e95149b69ff9bcc0cd55771efeb25ffa3947293e69acd78d5ac328c684b"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "./fonts/KaTeX_Size1-Regular.woff2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6b47c40166b6dbe21a5dfca7718413f2147fd2399be1ba605d8ad39cedf25dfe"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "./fonts/KaTeX_Size2-Regular.woff2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d04c54219f9eaec6d4d4fd42dfb28785975a4794d6b2fc71e566b9cd6db842dd"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "./fonts/KaTeX_Size3-Regular.woff2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "73d591271b1604960cb10bb90fee021670af7297017e0e98480b332d11f51995"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "./fonts/KaTeX_Size4-Regular.woff2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a4af7d414440a1c1790825cfb700cf9cf43b0f2c4b04f0ebc523011ad9853ec0"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "./fonts/KaTeX_Typewriter-Regular.woff2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "71d517d67827787cfabdf186914cc3358eda539e37931941f2b2fd4a21f68c0b"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "./github-markdown.css",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2387fb3ad1e38b35630322140862a4c6530392df72cecde43e1ea2ea0a70b9e4"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "./highlight-github-dark.min.css",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9f208d022102b1d0c7aebfecd8e42ca7997d5de636649d2b31ea63093d809019"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "./highlight-github.min.css",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4164771f545d87f697360d9b1fa176ce8759a9acf83f1c47212aa1c2d2e0d619"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "./highlight.min.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "471ef9ae90c407af440fcdc48edfeeb562106b3267bd12d99071c162fb52ed32"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "./katex-auto-render.min.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7b57d427ac6270677daf8d8380ded2cc73336f9149a167b8e1fe0d6ef66604ae"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "./katex.min.css",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "717bc9ae7853b61f0f76455dddf0ecd4f527a783f42de2ac24684899c1c46258"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "./katex.min.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e6bfe5deebd4c7ccd272055bab63bd3ab2c73b907b6e6a22d352740a81381fd4"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "./markdown-it-task-lists.min.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4f3b23f41bb3787957da2602fbccc4df0d017928c1fce62583159e096b832a81"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "./markdown-it.min.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "38c70a1e7ca91ab40e2d9e6e60129851a717ed1c7d4acbbdd41bf9503791cf68"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "./mermaid.min.js",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "61b335a46df05a7ce1c98378f60e5f3e77a7fb608a1056997e8a649304a936d6"
+        }
+      ]
+    }
+  ]
+}

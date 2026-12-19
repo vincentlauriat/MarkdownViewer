@@ -8,6 +8,8 @@ Fonctionner hors ligne, sans compte obligatoire ni télémétrie par défaut. Ga
 
 ## Pilotage
 
+**Dernière vérification locale du 19 décembre 2026** — 45 tests macOS réussis, un scénario iOS exécuté avec succès sur simulateur et sur iPhone Duo physique, 31 ressources web vérifiées après téléchargement. Le scénario iOS redimensionne une vue hébergée. La manipulation de la charnière et la recette manuelle du navigateur de fichiers restent ouvertes.
+
 Cocher chaque lot après vérification et ajouter la référence du test, de la PR ou de la livraison. Scinder un lot si une partie seulement est terminée. Les critères et budgets sont des objectifs à vérifier. Les charges initiales sont indicatives, hors imprévus, et doivent être réestimées après le prototype Duo et les premières mesures.
 
 | Version | Livraison | Priorité | Jours estimés |
@@ -49,6 +51,10 @@ Total initial de 44 à 71 jours, hors surcoût Duo. Les trois premiers sprints s
 
 ## 0.12 — Sécurité et confidentialité
 
+- [x] Premier lot vérifié dans [PreviewPolicyTests](MarkdownViewerTests/PreviewPolicyTests.swift). CSP, stockage éphémère, texte brut sans DOMPurify, filtrage des liens et chemins, réglages d’images HTTPS et aperçu Quick Look hors ligne.
+- [x] Comparer les 31 ressources à [vendor.sha256](Scripts/vendor.sha256), refuser une copie altérée et contrôler [l’inventaire CycloneDX web](Scripts/web-sbom.json) en CI. Sources retéléchargées et vérifiées le 19 décembre 2026.
+- [ ] Valider le script de distribution sur une livraison autorisée. La vérification de signature Sparkle utilise désormais les outils de l’artefact SwiftPM. Compléter l’audit des dépendances et la détection des secrets.
+
 - [ ] Traiter chaque document comme non fiable dans l’app et Quick Look. Définir une CSP restrictive, limiter les origines et fonctions WebKit, étudier le stockage non persistant. Garder le HTML brut désactivé et Mermaid en mode strict. Si DOMPurify manque, afficher le texte brut sans injecter de HTML.
 - [ ] Ouvrir HTTPS dans le navigateur, HTTP selon préférence et mailto dans le client mail sur action explicite. Résoudre les ancres dans la page, les .md relatifs dans l’app et les images locales dans le périmètre autorisé. Demander l’accès hors périmètre. Refuser javascript: et les schémas inconnus.
 - [ ] Contenu distant dans l’app avec choix demander par défaut, autoriser ou bloquer. Bloquer les ressources non sécurisées par défaut. Dans Quick Look, aucun chargement distant automatique. Couvrir les images, polices et redirections.
@@ -59,6 +65,10 @@ Total initial de 44 à 71 jours, hors surcoût Duo. Les trois premiers sprints s
 **Validation** — Tester hors ligne, avec une ressource distante témoin, une bibliothèque absente, des liens interdits et une empreinte erronée. Vérifier l’absence de requête de contenu avant accord, le repli en texte et le refus d’une ressource altérée.
 
 ## 0.13 — Performances
+
+- [x] Charger Highlight.js, KaTeX et Mermaid à la demande. Vérifier le DOM enrichi et le cas sans bibliothèque lourde dans WebKit. Attendre la fin du rendu avant l’export PDF.
+- [x] Regrouper les saisies sur 140 ms, éviter le rendu à texte inchangé et calculer les statistiques et le plan dans une tâche annulable par révision.
+- [ ] Mesurer l’ouverture complète et les latences après optimisation, puis comparer à la référence native de la 0.11.
 
 - [ ] Dans Benchmarks/, générer des fichiers de 10 Ko, 100 Ko, 1 Mo, 5 Mo et des cas de 100 images, 50 diagrammes, 500 formules, 1 000 blocs de code. Ajouter un grand README réel. Prévoir generate-fixtures.swift, run-benchmarks.sh et baseline.json.
 - [ ] Mesurer en Release avec XCTest, signposts et Instruments sur Apple Silicon identifié. Consigner matériel, OS, révision, nombre de répétitions, médiane et p95. Séparer démarrage à froid, ouverture à chaud, premier texte lisible et fin du rendu enrichi. Inclure les processus WebKit. Publier les écarts en CI.
@@ -78,6 +88,9 @@ Total initial de 44 à 71 jours, hors surcoût Duo. Les trois premiers sprints s
 **Validation** — Comparer à la référence 0.11, mesurer aussi la consommation énergétique et documenter les écarts. Vérifier qu’un README simple n’initialise ni KaTeX ni Mermaid.
 
 ## 0.14 — Interface et préférences
+
+- [x] Premier panneau Lecture et confidentialité sur macOS et iOS, mode Focus, préférences typographiques, largeur et interligne, retour à la ligne du code, masquage des statistiques et copie des blocs.
+- [x] Prototyper le Split adaptatif sur iPhone Duo. Voir la recette 0.19.
 
 - [ ] Barre native personnalisable avec modes Aperçu, Split et Code, recherche, menu Aa, partage, actions secondaires, infobulles et raccourcis. Panneaux masquables. Afficher mots, durée, encodage, fins de ligne, zoom et progression selon la place.
 - [ ] Préférences ⌘, avec Général, Apparence, Lecture, Éditeur, Markdown, Confidentialité, Avancé et Mises à jour. Inclure restauration, mode initial, diagnostics, gros fichiers, fréquence et canal Sparkle.
@@ -129,6 +142,9 @@ Total initial de 44 à 71 jours, hors surcoût Duo. Les trois premiers sprints s
 ## 0.19 — iPhone Duo, iPhone, iPad et accessibilité
 
 ### iPhone Duo — continuité lecture et édition
+
+- [x] Vérifier le maintien de la vue native pendant un redimensionnement programmé de 780 à 360 puis 780 points sur simulateur et appareil physique iPhone Duo, le 19 décembre 2026. Le [test iOS](MarkdownViewerIOSTests/AdaptiveSplitTests.swift) couvre la saisie dans les deux largeurs, la sélection et le contenu du titre WebKit. L’identifiant de test est distinct de celui de production.
+- [ ] Vérifier manuellement le pliage réel, les transitions avec clavier visible, la recherche active, la position de lecture, VoiceOver et les interfaces de grande taille. Les redimensionnements logiciels ne couvrent pas ces interactions.
 
 **Parcours cible** — Commencer une lecture sur l’écran externe, déplier pour corriger le texte face à l’aperçu, puis refermer et reprendre au même passage. La session du document reste propriétaire du texte et de la sélection, quelle que soit la disposition.
 

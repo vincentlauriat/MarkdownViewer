@@ -4,7 +4,9 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-VENDOR="$ROOT/MarkdownViewer/Resources/web/vendor"
+DEST="$ROOT/MarkdownViewer/Resources/web/vendor"
+VENDOR="$(mktemp -d)"
+trap 'rm -rf "$VENDOR"' EXIT
 mkdir -p "$VENDOR/fonts"
 
 # Versions épinglées
@@ -18,14 +20,14 @@ DOMPURIFY="3.1.6"
 
 dl() {
   echo "↓ ${2##*/}"
-  curl -fsSL --retry 3 "$1" -o "$2"
+  curl --proto "=https" --proto-redir "=https" -fsSL --retry 3 "$1" -o "$2"
 }
 
 dl "https://cdn.jsdelivr.net/npm/dompurify@${DOMPURIFY}/dist/purify.min.js" "$VENDOR/dompurify.min.js"
 dl "https://cdn.jsdelivr.net/npm/markdown-it@${MARKDOWN_IT}/dist/markdown-it.min.js" "$VENDOR/markdown-it.min.js"
 dl "https://cdn.jsdelivr.net/npm/markdown-it-task-lists@${MIT_TASKLISTS}/dist/markdown-it-task-lists.min.js" "$VENDOR/markdown-it-task-lists.min.js"
 dl "https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@${HLJS}/build/highlight.min.js" "$VENDOR/highlight.min.js"
-dl "https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@${HLJS}/build/styles/github.min.css" "$VENDOR/highlight-github.min.css"
+dl "https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@${HLJS}/build/styles/github.css" "$VENDOR/highlight-github.min.css"
 dl "https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@${HLJS}/build/styles/github-dark.min.css" "$VENDOR/highlight-github-dark.min.css"
 dl "https://cdn.jsdelivr.net/npm/katex@${KATEX}/dist/katex.min.js" "$VENDOR/katex.min.js"
 dl "https://cdn.jsdelivr.net/npm/katex@${KATEX}/dist/contrib/auto-render.min.js" "$VENDOR/katex-auto-render.min.js"
@@ -49,5 +51,15 @@ for font in "${fonts[@]}"; do
   dl "https://cdn.jsdelivr.net/npm/katex@${KATEX}/dist/fonts/${font}.woff2" "$VENDOR/fonts/${font}.woff2"
 done
 
-echo ""
-echo "✅ Vendor assets téléchargés dans : $VENDOR"
+"$ROOT/Scripts/verify-vendor.sh" "$VENDOR"
+if [[ "${1:-}" == "--check-only" ]]; then exit 0; fi
+if [[ -L "$DEST" || -L "$DEST/fonts" ]]; then
+  echo "Unexpected symlink in vendor destination" >&2
+  exit 1
+fi
+mkdir -p "$DEST/fonts"
+while read -r hash path; do
+  [[ ! -L "$DEST/$path" ]] || exit 1
+  cp "$VENDOR/$path" "$DEST/$path"
+done < "$ROOT/Scripts/vendor.sha256"
+"$ROOT/Scripts/verify-vendor.sh" "$DEST"

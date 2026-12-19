@@ -13,14 +13,9 @@
             if (lang === 'mermaid') {
                 return '<pre><code class="language-mermaid">' + md.utils.escapeHtml(str) + '</code></pre>';
             }
-            if (window.hljs && lang && hljs.getLanguage(lang)) {
-                try {
-                    return '<pre><code class="hljs language-' + lang + '">' +
-                        hljs.highlight(str, { language: lang, ignoreIllegals: true }).value +
-                        '</code></pre>';
-                } catch (err) { console.error('highlight failed:', err); /* fall through */ }
-            }
-            return '<pre><code class="hljs">' + md.utils.escapeHtml(str) + '</code></pre>';
+            const label = /^[a-z0-9_+#.-]{1,48}$/i.test(lang) ? lang : '';
+            return '<pre><code class="hljs" data-language="' + label + '">' +
+                md.utils.escapeHtml(str) + '</code></pre>';
         }
     });
 
@@ -28,22 +23,81 @@
         md.use(window.markdownitTaskLists, { enabled: true, label: true, lineNumber: false });
     }
 
-    if (window.mermaid) {
-        mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'default' });
+    // Never put a document-supplied image URL into an active src attribute.
+    md.renderer.rules.image = function (tokens, index) {
+        const token = tokens[index];
+        const src = token.attrGet('src') || '';
+        return '<img data-source="' + escapeHtml(src) + '" alt="' + escapeHtml(token.content) + '">';
+    };
+
+    const libraries = new Map();
+    function load(name) {
+        if (!libraries.has(name)) {
+            libraries.set(name, new Promise((resolve, reject) => {
+                const script = document.createElement('script');
+                script.src = 'vendor/' + name + '.min.js';
+                script.onload = resolve;
+                script.onerror = reject;
+                document.head.appendChild(script);
+            }));
+        }
+        return libraries.get(name);
     }
 
-    function setHTML(el, html) {
-        const safe = window.DOMPurify ? DOMPurify.sanitize(html) : html;
-        const parser = new DOMParser();
-        const doc = parser.parseFromString(safe, 'text/html');
-        el.replaceChildren(...doc.body.childNodes);
+    function plain(text) {
+        const pre = document.createElement('pre');
+        pre.style.whiteSpace = 'pre-wrap';
+        pre.textContent = text;
+        target.replaceChildren(pre);
+    }
+
+    function setHTML(el, html, images) {
+        const fragment = DOMPurify.sanitize(html, {
+            RETURN_DOM_FRAGMENT: true,
+            USE_PROFILES: {html: true},
+            FORBID_ATTR: ['src', 'srcset', 'style']
+        });
+        let blocked = false;
+        fragment.querySelectorAll('img[data-source]').forEach(img => {
+            const src = img.dataset.source;
+            img.removeAttribute('data-source');
+            const remote = /^https:\/\//i.test(src);
+            if (remote && images === 'ask') blocked = true;
+            if (images === 'none' || (remote && images !== 'allow') ||
+                (!remote && /^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(src))) {
+                img.replaceWith(document.createTextNode(img.alt || '[Image]'));
+                return;
+            }
+            img.loading = 'lazy';
+            img.src = 'mdasset://image/?src=' + encodeURIComponent(src);
+        });
+        fragment.querySelectorAll('a[href]').forEach(link => {
+            const href = link.getAttribute('href');
+            if (href.startsWith('#')) {
+                link.addEventListener('click', event => {
+                    event.preventDefault();
+                    let slug;
+                    try { slug = decodeURIComponent(href.slice(1)); } catch { return; }
+                    const heading = Array.from(target.querySelectorAll('[data-slug]')).find(h => h.dataset.slug === slug);
+                    if (heading) heading.scrollIntoView({behavior: 'auto'});
+                    else if (/^md-heading-\d+$/.test(slug)) document.getElementById(slug)?.scrollIntoView();
+                });
+            } else if (!/^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(href)) {
+                link.href = 'mddoc://open/?path=' + encodeURIComponent(href);
+            }
+        });
+        el.replaceChildren(fragment);
+        return blocked;
     }
 
     let mermaidCounter = 0;
     function transformMermaid() {
         if (!window.mermaid) return;
         const blocks = target.querySelectorAll('pre > code.language-mermaid');
-        blocks.forEach(function (code) {
+        mermaid.initialize({startOnLoad: false, securityLevel: 'strict', maxTextSize: 50000,
+            theme: document.body.dataset.theme === 'dark' ? 'dark' : 'default'});
+        blocks.forEach(function (code, index) {
+            if (index >= 30 || code.textContent.length > 50000) return;
             const wrapper = document.createElement('div');
             wrapper.className = 'mermaid';
             wrapper.id = 'mermaid-' + (++mermaidCounter);
@@ -51,7 +105,7 @@
             code.parentElement.replaceWith(wrapper);
         });
         if (target.querySelectorAll('.mermaid').length) {
-            mermaid.run({ querySelector: '#content .mermaid' }).catch(function (err) { console.error('mermaid render failed:', err); });
+            return mermaid.run({nodes: target.querySelectorAll('.mermaid')});
         }
     }
 
@@ -94,31 +148,107 @@
         const headings = target.querySelectorAll(
             ':scope > h1, :scope > h2, :scope > h3, :scope > h4, :scope > h5, :scope > h6'
         );
-        headings.forEach(function (el, i) { el.id = 'md-heading-' + i; });
+        const used = new Set();
+        headings.forEach((el, i) => {
+            el.id = 'md-heading-' + i;
+            const base = el.textContent.trim().toLowerCase().replace(/[^\p{L}\p{N}\p{M} _-]/gu, '').replace(/ /g, '-');
+            let slug = base;
+            for (let n = 1; used.has(slug); n++) slug = base + '-' + n;
+            el.dataset.slug = slug;
+            used.add(slug);
+        });
     }
 
     let lastHadFrontmatter = false;
 
-    window.renderMarkdown = function (text) {
+    window.setReadingStyle = function (style) {
+        const fonts = {System: '-apple-system, system-ui', Serif: 'ui-serif, Georgia, serif',
+            Rounded: 'ui-rounded, system-ui', Monospaced: 'ui-monospace, monospace'};
+        target.style.fontFamily = fonts[style.typeface];
+        target.style.fontSize = style.fontSize + 'px';
+        target.style.lineHeight = style.lineSpacing;
+        target.style.maxWidth = style.width + 'px';
+        target.classList.toggle('wrap-code', style.wrapCode);
+        target.classList.toggle('code-tools', style.showCodeTools);
+    };
+
+    function enhanceCode() {
+        target.querySelectorAll('pre > code[data-language]').forEach((el, index) => {
+            const lang = el.dataset.language;
+            const tools = document.createElement('div');
+            tools.className = 'code-tools-row';
+            tools.textContent = lang;
+            const button = document.createElement('a');
+            button.textContent = 'Copy';
+            button.href = 'mdcopy://code/' + index;
+            button.setAttribute('aria-label', 'Copy code block');
+            tools.appendChild(button);
+            el.parentNode.before(tools);
+            if (window.hljs && lang && hljs.getLanguage(lang) && el.textContent.length < 100000) {
+                el.classList.add('language-' + lang);
+                hljs.highlightElement(el);
+            }
+        });
+    }
+
+    window.copyCode = function (index) {
+        const el = target.querySelectorAll('pre > code[data-language]')[index];
+        if (!el) return null;
+        const button = el.parentElement.previousElementSibling.querySelector('a');
+        button.textContent = 'Copied';
+        setTimeout(() => { button.textContent = 'Copy'; }, 1500);
+        return el.textContent;
+    };
+
+    let revision = 0;
+    window.renderMarkdown = function (text, images = 'none') {
+        const current = ++revision;
         const { yaml, body } = extractFrontmatter(text || '');
         lastHadFrontmatter = yaml !== null;
-        let html = '';
-        if (yaml !== null) {
-            html += '<aside class="frontmatter"><pre><code class="language-yaml">'
-                  + escapeHtml(yaml)
-                  + '</code></pre></aside>';
+        if (!window.DOMPurify?.isSupported || text.length > 5000000) {
+            plain(text);
+            window.renderReady = Promise.resolve();
+            return false;
         }
-        html += md.render(body);
-        setHTML(target, html);
-        assignHeadingIds();
-        // Re-highlight YAML block specifically (markdown-it.highlight ne s'applique
-        // pas sur le HTML qu'on injecte nous-mêmes)
-        if (window.hljs && yaml !== null) {
-            const code = target.querySelector('.frontmatter code.language-yaml');
-            if (code) hljs.highlightElement(code);
+        const work = [];
+        const math = /\$|\\\(|\\\[/.test(body);
+        const diagrams = /(?:```|~~~)\s*mermaid\b/i.test(body);
+        const code = yaml !== null || /(?:```|~~~)\s*[\w-]+/.test(body);
+        if (code && !window.hljs) work.push(load('highlight'));
+        if (math && !window.renderMathInElement) work.push(load('katex').then(() => load('katex-auto-render')));
+        if (diagrams && !window.mermaid) work.push(load('mermaid'));
+        const render = () => {
+            let html = '';
+            if (yaml !== null) {
+                html += '<aside class="frontmatter"><pre><code class="language-yaml">'
+                      + escapeHtml(yaml) + '</code></pre></aside>';
+            }
+            const blocked = setHTML(target, html + md.render(body), images);
+            assignHeadingIds();
+            return blocked;
+        };
+        try {
+            const blocked = render();
+            window.renderReady = Promise.allSettled(work).then(async () => {
+                if (current !== revision) return;
+                enhanceCode();
+                if (window.hljs && yaml !== null) {
+                    const el = target.querySelector('.frontmatter code.language-yaml');
+                    if (el) hljs.highlightElement(el);
+                }
+                if (math) renderMath();
+                if (diagrams) await transformMermaid();
+            }).catch(() => {
+                if (current === revision) target.querySelectorAll('.mermaid').forEach(el => {
+                    el.textContent = 'Diagram unavailable';
+                });
+            });
+            return blocked;
+        } catch {
+            plain(text);
+            window.renderReady = Promise.resolve();
+            return false;
         }
-        renderMath();
-        transformMermaid();
     };
 
     // `behavior: 'auto'` (instant) is mandatory: an animated scroll drives the

@@ -16,6 +16,7 @@ if [ ! -f "$VENDOR/markdown-it.min.js" ]; then
   echo "→ Vendor assets manquants, téléchargement…"
   "$ROOT/Scripts/fetch-vendor.sh"
 fi
+"$ROOT/Scripts/verify-vendor.sh"
 
 echo "→ Génération du projet Xcode…"
 xcodegen generate

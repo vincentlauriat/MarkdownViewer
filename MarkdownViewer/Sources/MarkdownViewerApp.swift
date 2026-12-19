@@ -66,6 +66,10 @@ struct MarkdownViewerApp: App {
         }
 
         #if os(macOS)
+        Settings {
+            ReadingSettings().frame(width: 520, height: 525)
+        }
+
         Window("About MarkdownViewer", id: "about") {
             AboutWindowView()
         }
@@ -113,6 +117,8 @@ private struct DocumentCommands: Commands {
             Button("Actual Size") { post(.zoomReset) }
                 .keyboardShortcut("0", modifiers: .command)
             Divider()
+            Button("Toggle Focus Mode") { post(.toggleFocusMode) }
+                .keyboardShortcut("f", modifiers: [.command, .shift])
             Button("Toggle Current-Line Highlight") { post(.toggleCurrentLineHighlight) }
         }
 
@@ -217,6 +223,10 @@ private struct WhatsNewMenuButton: View {
 #endif
 
 extension Notification.Name {
+    static let toggleFocusMode = Notification.Name("MarkdownViewer.toggleFocusMode")
+    static let remoteImagesDetected = Notification.Name("MarkdownViewer.remoteImagesDetected")
+    static let openRelativeDocument = Notification.Name("MarkdownViewer.openRelativeDocument")
+    static let linkBlocked = Notification.Name("MarkdownViewer.linkBlocked")
     static let diskChanged = Notification.Name("MarkdownViewer.diskChanged")
     static let reloadActiveDocument = Notification.Name("MarkdownViewer.reloadActiveDocument")
     static let printActiveDocument = Notification.Name("MarkdownViewer.printActiveDocument")

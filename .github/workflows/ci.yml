@@ -18,6 +18,11 @@ jobs:
       - name: Fetch vendored web assets
         run: ./Scripts/fetch-vendor.sh
 
+      - name: Verify bundled dependency inventory
+        run: |
+          set -o pipefail
+          python3 Scripts/web-sbom.py | diff -u Scripts/web-sbom.json -
+
       - name: Generate Xcode project
         run: xcodegen generate
 

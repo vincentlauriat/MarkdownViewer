@@ -3,6 +3,20 @@ import SwiftUI
 struct ContentView: View {
     @Binding var document: MarkdownDocument
     let fileURL: URL?
+    #if os(macOS)
+    @Environment(\.openDocument) private var openDocument
+    #else
+    private struct LinkedFile: Identifiable {
+        let id: URL
+        let text: String
+    }
+    @State private var linkedFile: LinkedFile?
+    #endif
+    @AppStorage("remoteImagePolicy") private var imagePolicy = ImagePolicy.ask
+    @AppStorage("allowHTTPLinks") private var allowHTTP = false
+    @State private var loadOnce = false
+    @State private var remoteImages = false
+    @State private var blockedLink = false
     @State private var commands = NotificationCenter()
     #if os(macOS)
     @StateObject private var draft = DraftWriter()
@@ -16,47 +30,69 @@ struct ContentView: View {
     @SceneStorage("highlightCurrentLine") private var highlightCurrentLine: Bool = true
     @SceneStorage("renderTheme") private var renderThemeRaw: String = RenderTheme.auto.rawValue
     @State private var findQuery: String = ""
+    @AppStorage("readingStyle") private var reading = StoredReading()
+    @SceneStorage("readerFocus") private var focusMode = false
+    @State private var showSettings = false
     @State private var showFind: Bool = false
 
     private static let zoomStep: Double = 0.1
     private static let zoomMin: Double = 0.5
     private static let zoomMax: Double = 3.0
 
-    private var hasFrontmatter: Bool {
-        WebPipeline.hasFrontmatter(document.text)
-    }
-
-    private var outlineHeadings: [OutlineHeading] {
-        MarkdownOutline.headings(in: document.text)
-    }
+    @State private var analysis: DocumentAnalysis?
+    private var hasFrontmatter: Bool { analysis?.hasFrontmatter ?? false }
+    private var outlineHeadings: [OutlineHeading] { analysis?.headings ?? [] }
 
     private var renderTheme: RenderTheme {
         RenderTheme(rawValue: renderThemeRaw) ?? .auto
     }
 
-    /// Sur iPhone le mode Split n'a pas de sens (largeur insuffisante) — on le filtre.
+    #if os(iOS)
+    @State private var splitFrames: SplitFrames?
+    @Environment(\.dynamicTypeSize) private var typeSize
+    #endif
+
     private var availableModes: [ViewMode] {
         #if os(iOS)
-        if UIDevice.current.userInterfaceIdiom == .phone {
-            return ViewMode.allCases.filter { $0 != .split }
-        }
+        if splitFrames == nil { return [.preview, .code] }
         #endif
         return ViewMode.allCases
     }
 
-    var body: some View {
+    // A compact window temporarily shows the editor without losing the Split preference.
+    private var effectiveMode: ViewMode {
+        availableModes.contains(viewMode) ? viewMode : .code
+    }
+
+    private var layout: some View {
         ZStack(alignment: .top) {
             VStack(spacing: 0) {
+                if remoteImages && imagePolicy == .ask && !loadOnce && effectiveMode != .code {
+                    HStack {
+                        Image(systemName: "hand.raised")
+                        Text("Remote images blocked").font(.caption)
+                        Spacer()
+                        Button("Load in This Window") { loadOnce = true }
+                    }
+                    .padding(8)
+                    .background(.bar)
+                }
                 content
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(backgroundColor)
-                if viewMode != .code {
+                    #if os(iOS)
+                    .onGeometryChange(for: SplitFrames?.self) { proxy in
+                        SplitFrames.measure(proxy, largeText: typeSize.isAccessibilitySize)
+                    } action: { splitFrames = $0 }
+                    #endif
+                if viewMode != .code && !focusMode && reading.value.showStats {
                     Divider()
                     statsBar
                 }
             }
             .frame(minWidth: 320, minHeight: 320)
 
-            if showFind && viewMode != .code {
+            if showFind && effectiveMode != .code {
                 FindBar(
                     query: $findQuery,
                     onClose: {
@@ -74,10 +110,62 @@ struct ContentView: View {
         }
         .animation(.easeInOut(duration: 0.15), value: showFind)
         .toolbar { toolbarContent }
-        .onAppear {
-            // S'assure qu'un mode invalide pour la plateforme retombe sur Preview
-            if !availableModes.contains(viewMode) { viewMode = .preview }
+        .onReceive(commands.publisher(for: .toggleFocusMode)) { _ in focusMode.toggle() }
+        .sheet(isPresented: $showSettings) {
+            NavigationStack {
+                ReadingSettings()
+                    .toolbar { Button("Done") { showSettings = false } }
+            }
+            #if os(macOS)
+            .frame(width: 520, height: 570)
+            #endif
         }
+        .task(id: document.text) { [source = document.text] in
+            if analysis != nil { try? await Task.sleep(nanoseconds: 160_000_000) }
+            guard !Task.isCancelled, let result = try? await DocumentAnalysis.analyze(source),
+                  !Task.isCancelled else { return }
+            analysis = result
+        }
+    }
+
+    private var linkedContent: some View {
+        layout
+        .onReceive(commands.publisher(for: .remoteImagesDetected)) { note in
+            remoteImages = note.object as? Bool ?? false
+        }
+        .onReceive(commands.publisher(for: .linkBlocked)) { _ in blockedLink = true }
+        .onReceive(commands.publisher(for: .openRelativeDocument)) { note in
+            guard let url = note.object as? URL else { return }
+            Task {
+                do {
+                    #if os(macOS)
+                    try await openDocument(at: url)
+                    #else
+                    let text = try await Task.detached {
+                        try MarkdownDocument(data: Data(contentsOf: url)).text
+                    }.value
+                    linkedFile = LinkedFile(id: url, text: text)
+                    #endif
+                } catch { blockedLink = true }
+            }
+        }
+        #if os(iOS)
+        .sheet(item: $linkedFile) { file in
+            NavigationStack {
+                WebView(markdown: file.text, theme: renderTheme, fileURL: file.id)
+                    .navigationTitle(file.id.lastPathComponent)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { Button("Done") { linkedFile = nil } }
+            }
+        }
+        #endif
+        .onChange(of: imagePolicy) { _ in loadOnce = false }
+        .onChange(of: fileURL) { _ in loadOnce = false }
+        .alert("Link unavailable", isPresented: $blockedLink) { Button("OK") {} } message: { Text("Check the link and privacy settings. Local Markdown links must stay inside the document folder.") }
+    }
+
+    private var watchedContent: some View {
+        linkedContent
         .focusedSceneValue(\.documentCommands, commands)
         #if os(macOS)
         .onAppear { watch(fileURL) }
@@ -103,13 +191,17 @@ struct ContentView: View {
             get: { reloadError != nil }, set: { if !$0 { reloadError = nil } }
         )) { Button("OK") {} } message: { Text(reloadError ?? "") }
         #endif
+    }
+
+    var body: some View {
+        watchedContent
         .onReceive(commands.publisher(for: .toggleFindBar)) { _ in
             if showFind { showFind = false; findQuery = "" } else { showFind = true }
         }
         .onReceive(commands.publisher(for: .toggleViewMode)) { _ in
             // Cycle uniquement parmi les modes disponibles pour la plateforme
             let modes = availableModes
-            guard let i = modes.firstIndex(of: viewMode) else { viewMode = modes[0]; return }
+            guard let i = modes.firstIndex(of: effectiveMode) else { viewMode = modes[0]; return }
             viewMode = modes[(i + 1) % modes.count]
         }
         .onReceive(commands.publisher(for: .zoomIn)) { _ in
@@ -140,11 +232,18 @@ struct ContentView: View {
         #endif
     }
 
+    private var preview: WebView {
+        WebView(markdown: document.text, zoom: zoomRatio, theme: renderTheme, commands: commands,
+                showFrontmatter: showFrontmatter, fileURL: fileURL,
+                imagePolicy: imagePolicy == .ask && loadOnce ? .allow : imagePolicy,
+                allowHTTP: allowHTTP, reading: reading)
+    }
+
     @ViewBuilder
     private var content: some View {
         switch viewMode {
         case .preview:
-            WebView(markdown: document.text, zoom: zoomRatio, theme: renderTheme, commands: commands, showFrontmatter: showFrontmatter)
+            preview
         case .code:
             MarkdownEditor(text: editorText, highlightCurrentLine: highlightCurrentLine)
         case .split:
@@ -152,16 +251,12 @@ struct ContentView: View {
             HSplitView {
                 MarkdownEditor(text: editorText, highlightCurrentLine: highlightCurrentLine)
                     .frame(minWidth: 240)
-                WebView(markdown: document.text, zoom: zoomRatio, theme: renderTheme, commands: commands, showFrontmatter: showFrontmatter)
+                preview
                     .frame(minWidth: 240)
             }
             #else
-            // Fallback iPad (HSplitView est macOS-only) : HStack équilibré avec un divider visuel
-            HStack(spacing: 0) {
-                MarkdownEditor(text: editorText, highlightCurrentLine: highlightCurrentLine)
-                Divider()
-                WebView(markdown: document.text, zoom: zoomRatio, theme: renderTheme, commands: commands, showFrontmatter: showFrontmatter)
-            }
+            AdaptiveSplitView(text: editorText, highlightCurrentLine: highlightCurrentLine,
+                              preview: preview)
             #endif
         }
     }
@@ -169,10 +264,7 @@ struct ContentView: View {
     /// Word count and reading time for the document body (frontmatter excluded, so
     /// YAML keys don't inflate the count).
     private var statsBar: some View {
-        let wordCount = MarkdownOutline
-            .stripFrontmatter(document.text)
-            .split { $0.isWhitespace || $0.isNewline }
-            .count
+        let wordCount = analysis?.words ?? 0
         let minutes = max(1, Int((Double(wordCount) / 200.0).rounded()))
         return HStack(spacing: 12) {
             Label("\(wordCount) words", systemImage: "text.word.spacing")
@@ -188,10 +280,25 @@ struct ContentView: View {
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
+        if focusMode {
+            ToolbarItem(placement: .primaryAction) {
+                Button { focusMode = false } label: {
+                    Label("Exit Focus", systemImage: "arrow.down.right.and.arrow.up.left")
+                }
+                .keyboardShortcut(.escape, modifiers: [])
+            }
+        } else {
+            standardToolbar
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var standardToolbar: some ToolbarContent {
         ToolbarItem(placement: .principal) {
-            Picker("View Mode", selection: $viewMode) {
+            Picker("View Mode", selection: Binding(get: { effectiveMode }, set: { viewMode = $0 })) {
                 ForEach(availableModes) { mode in
                     Image(systemName: mode.systemImage)
+                        .accessibilityLabel(mode.label)
                         .help(mode.label)
                         .tag(mode)
                 }
@@ -213,7 +320,7 @@ struct ContentView: View {
                 .help("Document outline")
                 // No WebView exists in the Code hierarchy — the notification would
                 // land nowhere.
-                .disabled(viewMode == .code)
+                .disabled(effectiveMode == .code)
             }
         }
         ToolbarItem(placement: .primaryAction) {
@@ -224,11 +331,14 @@ struct ContentView: View {
                     }
                 }
                 .pickerStyle(.inline)
+                Divider()
+                Button("Reading & Privacy…") { showSettings = true }
+                Button("Focus Mode") { focusMode = true }
             } label: {
                 Image(systemName: renderTheme == .auto ? "paintpalette" : "paintpalette.fill")
             }
-            .help("Preview theme")
-            .disabled(viewMode == .code)
+            .help("Appearance, reading and privacy")
+            .disabled(effectiveMode == .code)
         }
         ToolbarItem(placement: .primaryAction) {
             Button {
@@ -249,7 +359,7 @@ struct ContentView: View {
             }
             .help("Export as PDF…")
             // No WebView exists in the Code hierarchy — nothing to export from.
-            .disabled(viewMode == .code)
+            .disabled(effectiveMode == .code)
         }
         #endif
     }
