@@ -144,8 +144,12 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 
 ## v0.11.0 (livrée le 2026-12-19) — suites
 
-- [ ] `release.sh` : construire le DMG hors de `release/` et ne l'y déplacer qu'après notarisation et signature Sparkle vérifiées
-- [ ] `release.sh` : exiger `status: Accepted`, lancer `spctl` sur l'app du DMG, refuser un `CFBundleVersion` qui n'augmente pas
+- [x] `release.sh` : construire le DMG hors de `release/` et ne l'y déplacer qu'après notarisation et signature Sparkle vérifiées
+- [x] `release.sh` : exiger `status: Accepted`, lancer `spctl` sur l'app du DMG, refuser un `CFBundleVersion` qui n'augmente pas
+- [ ] Formules : markdown-it retire des `\` avant KaTeX (`\\` des matrices et `\,` perdus) ; extraire les formules avant l'analyse Markdown
+- [ ] Mermaid 10.9.8 inclut son propre DOMPurify 3.4.2 (avis publiés, exploitabilité non établie, la CSP bloque les scripts) : évaluer une version plus récente de Mermaid
+- [ ] Quick Look : recharger l'aperçu si WebKit s'arrête
+- [ ] Interrompre un rendu qui ne se termine pas (remplacer la WKWebView bloquée)
 - [ ] lauriat.fr : compléter la page MarkdownViewer (marché, concurrents, gains, description technique)
 
 ## Dette technique & qualité (identifiée le 2026-07-02, socle livré le 2026-07-02 — branch `chore/quality-foundation`)

@@ -201,6 +201,14 @@
     };
 
     let revision = 0;
+    window.renderPlain = function (text) {
+        ++revision;
+        lastHadFrontmatter = extractFrontmatter(text).yaml !== null;
+        plain(text);
+        window.renderReady = Promise.resolve();
+        return false;
+    };
+
     window.renderMarkdown = function (text, images = 'none') {
         const current = ++revision;
         const { yaml, body } = extractFrontmatter(text || '');

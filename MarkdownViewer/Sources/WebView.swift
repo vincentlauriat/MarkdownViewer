@@ -117,11 +117,11 @@ extension WebView {
         context.coordinator.webView = webView
         context.coordinator.observeAppearance()
         context.coordinator.observeCommands()
-        loadBundle(into: webView)
+        Self.loadBundle(into: webView)
         return webView
     }
 
-    fileprivate func loadBundle(into webView: WKWebView) {
+    @MainActor fileprivate static func loadBundle(into webView: WKWebView) {
         guard let resources = Bundle.main.resourceURL else { return }
         let webRoot = resources.appendingPathComponent("web", isDirectory: true)
         let indexURL = webRoot.appendingPathComponent("index.html")
@@ -142,6 +142,7 @@ extension WebView {
         private var reading = StoredReading()
         private var pendingRender: Task<Void, Never>?
         private var generation = 0
+        private var stops = 0
         var settledGeneration: Int? { bundleReady && pendingRender == nil ? generation : nil }
         var themeOverride: RenderTheme = .auto
         let commands: NotificationCenter
@@ -230,6 +231,7 @@ extension WebView {
                 else { return }
                 self?.runFind(query: query, forward: forward)
             }
+            observe(.retryPreview) { [weak self] _ in self?.retryPreview() }
             observe(.findNext) { [weak self] _ in self?.runFind(query: nil, forward: true) }
             observe(.findPrevious) { [weak self] _ in self?.runFind(query: nil, forward: false) }
             observe(.scrollToHeadingRequest) { [weak self] note in
@@ -260,6 +262,27 @@ extension WebView {
             #endif
         }
 
+        /// WebKit leaves a blank page when its process crashes or is killed.
+        /// Load it again, and drop to plain text if this document keeps stopping it.
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            bundleReady = false
+            pendingRender?.cancel()
+            pendingRender = nil
+            stops += 1
+            log.error("Web content process stopped (\(self.stops))")
+            if stops <= 3 {
+                WebView.loadBundle(into: webView)
+            } else {
+                commands.post(name: .previewSimplified, object: true)
+            }
+        }
+
+        private func retryPreview() {
+            guard stops > 0, let webView else { return }
+            stops = 0
+            if bundleReady { flush() } else { WebView.loadBundle(into: webView) }
+        }
+
         private func applyReadingStyle() {
             guard bundleReady else { return }
             webView?.evaluateJavaScript("window.setReadingStyle(\(reading.rawValue))")
@@ -279,6 +302,11 @@ extension WebView {
             images.configure(document: documentURL, remote: imagePolicy == .allow)
             documentMarkdown = view.markdown
             lastFrontmatterVisible = view.showFrontmatter
+            if textChanged, stops > 0 {
+                let gaveUp = stops > 3
+                stops = 0
+                if gaveUp, let webView { WebView.loadBundle(into: webView) }
+            }
             guard bundleReady else { return }
             if visibilityChanged {
                 webView?.evaluateJavaScript("window.setFrontmatterVisible(\(lastFrontmatterVisible))")
@@ -306,11 +334,15 @@ extension WebView {
             guard bundleReady, let webView else { return }
             let payload = WebPipeline.encodeForJS(documentMarkdown)
             let visible = lastFrontmatterVisible ? "true" : "false"
+            let simplified = stops >= 2
+            let render = !simplified ? "window.renderMarkdown(\(payload), '\(imagePolicy.rawValue)')"
+                : "window.renderPlain(\(payload))"
             webView.evaluateJavaScript(
-                "window.setFrontmatterVisible && window.setFrontmatterVisible(\(visible)); window.renderMarkdown(\(payload), '\(imagePolicy.rawValue)')"
+                "window.setFrontmatterVisible && window.setFrontmatterVisible(\(visible)); \(render)"
             ) { [weak self] result, error in
                 guard let self, self.generation == current else { return }
                 self.commands.post(name: .remoteImagesDetected, object: result as? Bool ?? false)
+                self.commands.post(name: .previewSimplified, object: simplified)
                 if let error {
                     log.error("renderMarkdown failed: \(error.localizedDescription, privacy: .private)")
                 }

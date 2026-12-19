@@ -10,13 +10,13 @@ trap 'rm -rf "$VENDOR"' EXIT
 mkdir -p "$VENDOR/fonts"
 
 # Versions épinglées
-MARKDOWN_IT="14.1.0"
+MARKDOWN_IT="14.3.3"
 MIT_TASKLISTS="2.1.1"
 HLJS="11.10.0"
-KATEX="0.16.11"
-MERMAID="10.9.1"
+KATEX="0.19.1"
+MERMAID="10.9.8"
 GH_MD_CSS="5.6.1"
-DOMPURIFY="3.1.6"
+DOMPURIFY="3.5.1"
 
 dl() {
   echo "↓ ${2##*/}"

@@ -254,7 +254,8 @@ rendered HTML. Physical hinge transitions still need a separate hands-on check.
 **Build integrity** — Run `Scripts/verify-vendor.sh` to check the installed files,
 or `Scripts/fetch-vendor.sh --check-only` to verify a fresh download in a temporary
 directory. After reviewing an update, regenerate the web inventory with
-`python3 Scripts/web-sbom.py > Scripts/web-sbom.json`. The inventory covers the
+`python3 Scripts/web-sbom.py > Scripts/web-sbom.json`, then
+`python3 Scripts/audit-dependencies.py` to check for known vulnerabilities. The inventory covers the
 bundled web dependencies, not all transitive dependencies of the app.
 
 ## Document recovery (macOS)

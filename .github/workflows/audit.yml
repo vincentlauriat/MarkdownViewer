@@ -1,0 +1,24 @@
+name: Dependency audit
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - Scripts/web-sbom.json
+      - Scripts/fetch-vendor.sh
+      - Scripts/audit-dependencies.py
+      - project.yml
+      - .github/workflows/audit.yml
+
+permissions:
+  contents: read
+
+jobs:
+  osv:
+    name: Known vulnerabilities
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 Scripts/audit-dependencies.py
