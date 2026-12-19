@@ -6,7 +6,7 @@
 // just an arrow pointing from the app icon's slot toward the /Applications
 // alias slot — Finder paints the icons on top of this background.
 //
-// Window size: 540 × 380. Icon centers (set in release.sh's AppleScript):
+// Window size: 540 × 380. Icon centers (set in dmg-settings.py):
 //   - MarkdownViewer.app at (140, 200)
 //   - Applications alias at (400, 200)
 //

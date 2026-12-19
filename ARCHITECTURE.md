@@ -120,7 +120,7 @@ MarkdownViewerQL/                — extension Quick Look (macOS, v0.8)
 ├── Sources/
 │   └── PreviewViewController.swift — QLPreviewingController + WKWebView, réutilise
 │                                     le même pipeline web/ bundlé que l'app
-└── MarkdownViewerQL.entitlements  — app-sandbox + read-only user-selected
+└── MarkdownViewerQL.entitlements  — app-sandbox + read-only user-selected + network.client
                                      (seule cible sandboxée)
 ```
 
@@ -202,7 +202,7 @@ MarkdownViewerQL/                — extension Quick Look (macOS, v0.8)
 ### Extension Quick Look (v0.8, macOS uniquement)
 1. `MarkdownViewerQL` est une cible app-extension (extension point `com.apple.quicklook.preview`) embarquée dans `MarkdownViewer.app/Contents/PlugIns/` — `embed: true, link: false` dans `project.yml`. Le sandbox exige aussi `network.client`, sans quoi `WKWebView` ne charge rien ; la CSP bloque toujours les contenus distants. `release.sh` refuse une extension sans sandbox.
 2. `PreviewViewController: QLPreviewingController` reçoit l'URL du fichier depuis Quick Look, lit le markdown, charge le **même dossier `web/` bundlé** (compilé dans le bundle propre de l'extension) dans un `WKWebView`, et injecte `window.renderMarkdown(...)` exactement comme le main app — la preview barre d'espace bénéficie gratuitement de la coloration, KaTeX, Mermaid et du dark mode.
-3. `QLSupportedContentTypes: [net.daringfireball.markdown]`. Contrairement au main app, l'extension **est sandboxée** (entitlements `app-sandbox` + `files.user-selected.read-only`) — requis pour les process d'extension.
+3. `QLSupportedContentTypes: [net.daringfireball.markdown]`. Contrairement au main app, l'extension **est sandboxée** (entitlements `app-sandbox` + `files.user-selected.read-only` + `network.client`) — requis pour les process d'extension.
 4. `release.sh` signe le `.appex` en Developer ID avant de signer l'app hôte. La validation runtime exige une vraie identité de signature : en ad-hoc, le process d'extension crashe à l'enregistrement XPC (team ID nil), donc Quick Look ne fonctionne que sur les builds signés Developer ID.
 
 ### Workaround crash CoreAnimation half-float (v0.8.1, macOS uniquement)

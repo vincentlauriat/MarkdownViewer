@@ -194,7 +194,7 @@ MarkdownViewer/
 │       └── Assets.xcassets/            # AppIcon (macOS .icns + iOS marketing 1024)
 ├── MarkdownViewerQL/
 │   ├── Sources/PreviewViewController.swift   # Quick Look extension (same web pipeline)
-│   └── MarkdownViewerQL.entitlements         # Sandbox + read-only file access
+│   └── MarkdownViewerQL.entitlements         # Sandbox + read-only files + WebKit loading
 ├── MarkdownViewerTests/                # Unit tests and real document window tests
 ├── .github/workflows/ci.yml            # CI: build + tests (macOS), build (iOS Simulator)
 ├── Scripts/
