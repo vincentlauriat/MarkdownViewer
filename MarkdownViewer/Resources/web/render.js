@@ -167,13 +167,17 @@
     }
 
     let mermaidCounter = 0;
-    async function transformMermaid() {
-        if (!window.mermaid) return;
-        const blocks = target.querySelectorAll('pre > code.language-mermaid');
+    function setUpMermaid() {
         mermaid.initialize({startOnLoad: false, securityLevel: 'strict', maxTextSize: 50000,
             theme: document.body.dataset.theme === 'dark' ? 'dark' : 'default',
             // Black in every theme otherwise.
             themeVariables: {treeView: {labelColor: 'currentColor', lineColor: 'currentColor'}}});
+    }
+
+    async function transformMermaid() {
+        if (!window.mermaid) return;
+        const blocks = target.querySelectorAll('pre > code.language-mermaid');
+        setUpMermaid();
         blocks.forEach(function (code, index) {
             if (index >= 30 || code.textContent.length > 50000) return;
             const wrapper = document.createElement('div');
@@ -376,13 +380,7 @@
             dark.disabled = theme !== 'dark';
             light.disabled = theme === 'dark';
         }
-        if (window.mermaid) {
-            mermaid.initialize({
-                startOnLoad: false,
-                securityLevel: 'strict',
-                theme: theme === 'dark' ? 'dark' : 'default'
-            });
-        }
+        if (window.mermaid) setUpMermaid();
     };
 
     document.addEventListener('DOMContentLoaded', function () {
