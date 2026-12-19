@@ -7,17 +7,21 @@ private let log = Logger(subsystem: "com.vincent.MarkdownViewer.QL", category: "
 
 class PreviewViewController: NSViewController, QLPreviewingController, WKNavigationDelegate {
 
-    private var webView: WKWebView!
+    private var webView: WKWebView?
     private var bundleReady = false
-    private var pendingMarkdown: String?
-    private var pendingCompletion: ((Error?) -> Void)?
+    private var markdown: String?
+    private var completion: ((Error?) -> Void)?
+    private var deadline: Task<Void, Never>?
 
     // MARK: - View
 
     override func loadView() {
-        webView = WKWebView(frame: .zero, configuration: PreviewPolicy.configuration())
+        let webView = WKWebView(frame: .zero, configuration: PreviewPolicy.configuration())
         webView.navigationDelegate = self
-        view = webView
+        webView.autoresizingMask = [.width, .height]
+        self.webView = webView
+        view = NSView()
+        view.addSubview(webView)
 
         guard let webRoot = Bundle.main.resourceURL?.appendingPathComponent("web") else { return }
         let indexURL = webRoot.appendingPathComponent("index.html")
@@ -32,11 +36,18 @@ class PreviewViewController: NSViewController, QLPreviewingController, WKNavigat
             handler(CocoaError(.fileReadUnknownStringEncoding))
             return
         }
-        if bundleReady {
-            render(content, completion: handler)
-        } else {
-            pendingMarkdown = content
-            pendingCompletion = handler
+        finish()
+        markdown = content
+        completion = handler
+        // A blocked page answers nothing: only a timer on this side can give up.
+        deadline = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 10_000_000_000)
+            if !Task.isCancelled { self?.showPlainText() }
+        }
+        if webView == nil {
+            showPlainText()
+        } else if bundleReady {
+            render()
         }
     }
 
@@ -52,10 +63,11 @@ class PreviewViewController: NSViewController, QLPreviewingController, WKNavigat
     func webView(_ webView: WKWebView, didFinish _: WKNavigation!) {
         bundleReady = true
         applyTheme()
-        guard let md = pendingMarkdown, let handler = pendingCompletion else { return }
-        pendingMarkdown = nil
-        pendingCompletion = nil
-        render(md, completion: handler)
+        render()
+    }
+
+    func webViewWebContentProcessDidTerminate(_: WKWebView) {
+        showPlainText()
     }
 
     // MARK: - Private
@@ -63,24 +75,53 @@ class PreviewViewController: NSViewController, QLPreviewingController, WKNavigat
     private func applyTheme() {
         let isDark = view.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         let theme = isDark ? "dark" : "light"
-        webView.evaluateJavaScript("window.setTheme && window.setTheme('\(theme)')") { _, error in
+        webView?.evaluateJavaScript("window.setTheme && window.setTheme('\(theme)')") { _, error in
             if let error {
                 log.error("setTheme failed: \(error.localizedDescription, privacy: .private)")
             }
         }
     }
 
-    private func render(_ markdown: String, completion: @escaping (Error?) -> Void) {
-        let payload = WebPipeline.encodeForJS(markdown)
-        Task {
-            do {
-                let _: Any? = try await webView.evaluateJavaScript("window.renderMarkdown(\(payload))")
-                try await webView.waitForPreview()
-                completion(nil)
-            } catch {
+    private func render() {
+        guard let webView, let markdown else { return }
+        // Not awaited: a suspended call would keep a blocked page alive.
+        webView.callAsyncJavaScript(
+            "window.renderMarkdown(input); await window.renderReady", arguments: ["input": markdown], in: nil, in: .page
+        ) { [weak self] result in
+            guard let self, self.markdown == markdown, self.webView != nil else { return }
+            if case .failure(let error) = result {
                 log.error("renderMarkdown failed: \(error.localizedDescription, privacy: .private)")
-                completion(error)
+                self.showPlainText()
+            } else {
+                self.finish()
             }
         }
+    }
+
+    private func finish() {
+        deadline?.cancel()
+        completion?(nil)
+        completion = nil
+    }
+
+    /// Last resort without WebKit. Releasing the web view also stops a blocked page.
+    private func showPlainText() {
+        guard let markdown else { return }
+        webView?.navigationDelegate = nil
+        webView?.removeFromSuperview()
+        webView = nil
+        view.subviews.forEach { $0.removeFromSuperview() }
+        let scroll = NSTextView.scrollableTextView()
+        scroll.frame = view.bounds
+        scroll.autoresizingMask = [.width, .height]
+        if let text = scroll.documentView as? NSTextView {
+            text.isEditable = false
+            text.isRichText = false
+            text.font = .monospacedSystemFont(ofSize: 13, weight: .regular)
+            text.textContainerInset = NSSize(width: 24, height: 24)
+            text.string = markdown
+        }
+        view.addSubview(scroll)
+        finish()
     }
 }

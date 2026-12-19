@@ -65,7 +65,7 @@ Total initial de 44 à 71 jours, hors surcoût Duo. Les trois premiers sprints s
 - [ ] Contenu distant dans l’app avec choix demander par défaut, autoriser ou bloquer. Bloquer les ressources non sécurisées par défaut. Dans Quick Look, aucun chargement distant automatique. Couvrir les images, polices et redirections.
 - [x] Établir un manifeste des ressources web avec versions et empreintes SHA-256 vérifiées avant installation. Auditer les dépendances, produire une SBOM, détecter les secrets et masquer chemins et données personnelles dans les journaux.
 - [ ] Contrôler les entitlements, étudier App Sandbox et automatiser les vérifications du Hardened Runtime, des signatures, de la notarisation agrafée et de Sparkle déjà prévus par Scripts/release.sh.
-- [ ] Borner la complexité et le temps de rendu des documents coûteux. Fait : limites de taille, bibliothèques corrigées, retour en texte brut après deux arrêts de WebKit. Reste : interrompre un rendu qui ne se termine pas.
+- [x] Borner la complexité et le temps de rendu des documents coûteux : limites de taille et de nombre, page bloquée remplacée par le texte brut dans l’app et Quick Look.
 
 **Validation** — Tester hors ligne, avec une ressource distante témoin, une bibliothèque absente, des liens interdits et une empreinte erronée. Vérifier l’absence de requête de contenu avant accord, le repli en texte et le refus d’une ressource altérée.
 
