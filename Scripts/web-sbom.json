@@ -30,8 +30,8 @@
     {
       "type": "library",
       "name": "mermaid",
-      "version": "10.9.8",
-      "purl": "pkg:npm/mermaid@10.9.8"
+      "version": "11.17.2",
+      "purl": "pkg:npm/mermaid@11.17.2"
     },
     {
       "type": "library",
@@ -341,7 +341,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "8d607d7ef1d077a8aa202e18e62212bfa992c68bfeabc5cf45d51a128fe6675d"
+          "content": "581ed7d74bd9048d0e3a91363927d72ef22942d7722546b27f7cc29e35390eb8"
         }
       ]
     }
