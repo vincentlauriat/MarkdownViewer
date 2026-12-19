@@ -297,9 +297,6 @@ extension WebView {
         }
 
         #if os(macOS)
-        /// Silent "print to PDF": same WebKit pagination as Print…, but the print
-        /// panel is replaced by a save panel and the operation writes straight to the
-        /// chosen file.
         private func exportPDF() {
             guard let webView, isActiveWebView() else { return }
             let panel = NSSavePanel()
@@ -308,18 +305,10 @@ extension WebView {
             panel.nameFieldStringValue = base + ".pdf"
             panel.canCreateDirectories = true
             guard panel.runModal() == .OK, let url = panel.url else { return }
-            let info = NSPrintInfo()
-            info.topMargin = 36; info.bottomMargin = 36
-            info.leftMargin = 36; info.rightMargin = 36
-            info.jobDisposition = .save
-            // Cocoa matches this dictionary by NSString key, so the raw value is
-            // required — an `AttributeKey` struct would box and never be found.
-            info.dictionary()[NSPrintInfo.AttributeKey.jobSavingURL.rawValue] = url
-            let op = webView.printOperation(with: info)
-            op.showsPrintPanel = false
-            op.showsProgressPanel = false
-            op.view?.frame = NSRect(x: 0, y: 0, width: 800, height: 1100)
-            op.run()
+            Task {
+                do { try await PreviewPDF.write(webView, to: url) }
+                catch { NSApp.presentError(error) }
+            }
         }
         #endif
 

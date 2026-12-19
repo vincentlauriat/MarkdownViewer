@@ -97,6 +97,7 @@ struct MarkdownEditor: NSViewRepresentable {
     }
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
+        context.coordinator.updateBinding($text)
         guard let textView = scroll.documentView as? NSTextView else { return }
         if let ruler = context.coordinator.ruler,
            ruler.highlightCurrentLine != highlightCurrentLine
@@ -126,6 +127,8 @@ struct MarkdownEditor: NSViewRepresentable {
         weak var ruler: LineNumberRulerView?
 
         init(text: Binding<String>) { self._text = text }
+
+        func updateBinding(_ binding: Binding<String>) { _text = binding }
 
         func textDidChange(_ notification: Notification) {
             guard let view = notification.object as? NSTextView else { return }

@@ -52,7 +52,7 @@ It is a true native macOS document app — multi‑window, multi‑file, dark‑
 | 🚀 **One-click auto-update** | Sparkle 2 + Apple-notarized DMGs + EdDSA signature — *Check for Updates…* prompts before downloading, then swaps and relaunches the new version automatically |
 | 📖 **In-app Help & What's New** | Help (`⌘?`) and *What's New…* fetch the live README and release notes from GitHub and render them through the same Markdown pipeline as documents |
 | 🔒 **Safe by default** | `markdown-it` HTML disabled, DOMPurify on top, all rendering offline (`file://`) |
-| 🛟 **Crash recovery** | A detached watchdog relaunches the app and reopens your documents if a rare rendering crash ever takes the process down |
+| 🛟 **Crash recovery** | After an interruption, choose which documents to reopen and save local drafts as separate copies |
 
 ## Install
 
@@ -216,6 +216,19 @@ log show --predicate 'subsystem == "com.vincent.MarkdownViewer"' --info --last 1
 ```
 
 Debug builds are signed ad‑hoc (`CODE_SIGN_IDENTITY=-`), which is enough for local development. Published releases go through `Scripts/release.sh`, which re-signs everything with a Developer ID certificate + Hardened Runtime, notarizes and staples the DMG, then signs it with the Sparkle EdDSA key and regenerates `appcast.xml`.
+
+## Document recovery (macOS, in development)
+
+When the disk version differs from your unsaved edits, compare both sources side by side.
+Choose **Keep My Edits** and **Save As…** to keep a separate copy, or confirm that
+you want to discard your changes and reload.
+
+During editing the app schedules local snapshots at 400 ms intervals. The latest
+keystrokes may be missing after an abrupt exit. Drafts are stored as unencrypted
+files in a private session directory under `~/Library/Application Support/MarkdownViewer/Drafts/`.
+Closing a document normally clears its snapshot. A clean quit clears the current session.
+After an interruption, save recovered drafts to new files and select the documents to reopen.
+Deferred drafts remain available under **File → Recover Drafts…** until saved or deleted.
 
 ## Roadmap
 

@@ -1,0 +1,63 @@
+import XCTest
+@testable import MarkdownViewer
+
+final class DraftRecoveryTests: XCTestCase {
+    func testInterruptedSessionRestoresExactBytesWithoutReplacingOriginal() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let first = DraftStore(root: root, session: UUID())
+        let second = DraftStore(root: root, session: UUID())
+        let id = UUID()
+        let bytes = Data("\u{feff}# Draft\r\n📝".utf8)
+        try first.write(MarkdownDocument(text: "old"), name: "notes.md", id: id)
+        try first.write(MarkdownDocument(data: bytes), name: "notes.md", id: id)
+        XCTAssertTrue(try first.pending().isEmpty)
+        let draft = try XCTUnwrap(second.pending().first)
+        XCTAssertEqual(try second.read(draft).name, "notes.md")
+        let original = root.appendingPathComponent("notes.md")
+        try Data("external".utf8).write(to: original)
+        XCTAssertThrowsError(try second.recover(draft, to: original))
+        XCTAssertEqual(try String(contentsOf: original, encoding: .utf8), "external")
+        XCTAssertEqual(try second.pending().count, 1)
+        let copy = root.appendingPathComponent("copy.md")
+        try second.recover(draft, to: copy)
+        XCTAssertEqual(try Data(contentsOf: copy), bytes)
+        XCTAssertTrue(try second.pending().isEmpty)
+    }
+
+    func testConsentIsBoundToBothVersionsAndPath() throws {
+        let local = MarkdownDocument(text: "original")
+        let disk = MarkdownDocument(text: "changed")
+        let url = URL(fileURLWithPath: "/tmp/example.md")
+        let snapshot = DocumentConflict(url: url, local: local, disk: disk)
+        XCTAssertTrue(snapshot.matches(url: url, local: local, disk: disk))
+        XCTAssertFalse(snapshot.matches(url: url, local: disk, disk: disk))
+        XCTAssertFalse(snapshot.matches(url: url, local: local, disk: local))
+        XCTAssertFalse(snapshot.matches(url: url.appendingPathExtension("copy"), local: local, disk: disk))
+        let bom = try MarkdownDocument(data: Data("\u{feff}changed".utf8))
+        XCTAssertFalse(snapshot.matches(url: url, local: local, disk: bom))
+    }
+}
+
+extension DraftRecoveryTests {
+    @MainActor
+    func testWriterKeepsLatestEditAndCancelsPendingWriteOnClear() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = DraftStore(root: root, session: UUID())
+        let reader = DraftStore(root: root, session: UUID())
+        let writer = DraftWriter(store: store)
+        writer.edit(MarkdownDocument(text: "first"), url: nil)
+        writer.edit(MarkdownDocument(text: "last"), url: nil)
+        for _ in 0..<40 {
+            if try !reader.pending().isEmpty { break }
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        let url = try XCTUnwrap(reader.pending().first)
+        XCTAssertEqual(try reader.read(url).contents, Data("last".utf8))
+        writer.edit(MarkdownDocument(text: "discarded"), url: nil)
+        writer.clear()
+        try await Task.sleep(nanoseconds: 600_000_000)
+        XCTAssertTrue(try reader.pending().isEmpty)
+    }
+}

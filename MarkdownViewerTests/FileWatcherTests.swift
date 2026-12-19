@@ -1,5 +1,6 @@
 import AppKit
 import WebKit
+import PDFKit
 import XCTest
 @testable import MarkdownViewer
 
@@ -157,5 +158,37 @@ extension FileWatcherTests {
         textView.insertText(" again", replacementRange: NSRange(location: 9, length: 0))
         expected[1] = "Updated again"
         try await waitForHeadings(expected)
+
+        let web = try XCTUnwrap(preview(root))
+        let pdf = tempDir.appendingPathComponent("current.pdf")
+        try await PreviewPDF.write(web, to: pdf)
+        XCTAssertEqual(PDFDocument(url: pdf)?.pageCount, 1)
+        let content = try XCTUnwrap(PDFDocument(url: pdf)?.string)
+        XCTAssertTrue(content.contains("Updated again"), content)
+
+        let copy = tempDir.appendingPathComponent("copy.md")
+        let type = try XCTUnwrap(documents[1].fileType)
+        try await documents[1].save(to: copy, ofType: type, for: .saveAsOperation)
+        XCTAssertEqual(try String(contentsOf: copy, encoding: .utf8), "# Updated again")
+        XCTAssertEqual(documents[1].fileURL, copy)
+        try "# Old file".write(to: url, atomically: true, encoding: .utf8)
+        try await Task.sleep(nanoseconds: 350_000_000)
+        try await waitForHeadings(expected)
+        try "# New file".write(to: copy, atomically: true, encoding: .utf8)
+        expected[1] = "New file"
+        try await waitForHeadings(expected)
+
+        let body = (0..<90).map { "Paragraph \($0)" }.joined(separator: "\n\n")
+        try "# Longer document\n\n\(body)\n\nEnd marker".write(to: copy, atomically: true, encoding: .utf8)
+        expected[1] = "Longer document"
+        try await waitForHeadings(expected)
+        let updatedView = try XCTUnwrap(preview(root))
+        try await PreviewPDF.write(updatedView, to: pdf)
+        let longer = try XCTUnwrap(PDFDocument(url: pdf))
+        XCTAssertGreaterThan(longer.pageCount, 1)
+        XCTAssertLessThan(longer.pageCount, 50)
+        let result = try XCTUnwrap(longer.string)
+        XCTAssertTrue(result.contains("Longer document"))
+        XCTAssertTrue(result.contains("End marker"))
     }
 }

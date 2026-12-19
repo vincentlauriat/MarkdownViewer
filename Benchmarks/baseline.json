@@ -1,0 +1,22 @@
+[
+  {
+    "bytes" : 10000,
+    "medianMilliseconds" : 1.0968749999999998,
+    "p95Milliseconds" : 1.179542
+  },
+  {
+    "bytes" : 100000,
+    "medianMilliseconds" : 10.322896,
+    "p95Milliseconds" : 10.628708
+  },
+  {
+    "bytes" : 1000000,
+    "medianMilliseconds" : 119.836792,
+    "p95Milliseconds" : 156.53975
+  },
+  {
+    "bytes" : 5000000,
+    "medianMilliseconds" : 584.2537915,
+    "p95Milliseconds" : 683.547667
+  }
+]

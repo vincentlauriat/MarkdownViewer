@@ -10,8 +10,7 @@ import AppKit
 /// its own render queue with no app code on the faulting thread, so the last
 /// line of defense is resilience — a detached watchdog relaunches the app when
 /// the session ends without a clean quit, and the relaunched app reopens the
-/// documents recorded in the session marker. For a read-only viewer nothing
-/// else can be lost.
+/// documents recorded in the session marker. DraftStore protects local edits separately.
 ///
 /// The marker file lives in Application Support: line 1 is the launch epoch,
 /// line 2 the count of consecutive crashed relaunches, following lines are the
@@ -56,8 +55,37 @@ final class CrashRecovery {
         spawnWatchdog()
         observeSessionEvents()
         scheduleHealthyReset()
-        if let documents = previous?.documents, !documents.isEmpty {
-            reopen(documents)
+        if let previous {
+            let safeMode = relaunchCount > 1
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+                DraftStore.current.offerRecovery(automatic: true)
+                guard !previous.documents.isEmpty else { return }
+                let alert = NSAlert()
+                alert.messageText = safeMode ? "Repeated interruptions" : "Restore your previous session?"
+                alert.informativeText = "Select the files to reopen. Leave a file unchecked if it may have caused the interruption."
+                let choices = previous.documents.map { url in
+                    let button = NSButton(checkboxWithTitle: url.lastPathComponent, target: nil, action: nil)
+                    button.toolTip = url.path
+                    button.state = safeMode ? .off : .on
+                    return button
+                }
+                let stack = NSStackView(views: choices)
+                stack.orientation = .vertical
+                stack.alignment = .leading
+                stack.frame.size = NSSize(width: 320, height: stack.fittingSize.height)
+                let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 320,
+                                                        height: min(200, stack.frame.height)))
+                scroll.documentView = stack
+                scroll.hasVerticalScroller = true
+                alert.accessoryView = scroll
+                alert.addButton(withTitle: "Open Selected")
+                alert.addButton(withTitle: "Start Without Documents")
+                guard alert.runModal() == .alertFirstButtonReturn else { return }
+                let selected = zip(previous.documents, choices).compactMap { url, choice in
+                    choice.state == .on ? url : nil
+                }
+                if !selected.isEmpty { self?.reopen(selected) }
+            }
         }
     }
 
@@ -143,6 +171,7 @@ final class CrashRecovery {
         tokens.append(center.addObserver(
             forName: NSApplication.willTerminateNotification, object: nil, queue: .main
         ) { _ in
+            MainActor.assumeIsolated { DraftWriter.finishSession() }
             try? FileManager.default.removeItem(at: marker)
         })
     }

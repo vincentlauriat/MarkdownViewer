@@ -28,12 +28,15 @@ Total initial de 44 à 71 jours, hors surcoût Duo. Les trois premiers sprints s
 
 ## 0.11 — Fiabilité des documents
 
-**Premier lot en cours, 19 décembre 2026** — 34 tests macOS réussis et compilation iOS Simulator. Les cases ci-dessous portent sur les lots complets.
+**Deuxième lot, 19 décembre 2026** — 37 tests macOS réussis. Les cases ci-dessous portent sur les lots complets.
 
 - [x] Vérifier la reprise de saisie en Split après écriture externe sur une fenêtre parmi cinq, sans changement des quatre autres aperçus. Voir [testExternalSaveUpdatesOnlyItsDocumentWindow](MarkdownViewerTests/FileWatcherTests.swift).
 - [x] Vérifier les sauvegardes atomiques successives et la suppression suivie d’une recréation avec le même observateur. Voir [FileWatcherTests](MarkdownViewerTests/FileWatcherTests.swift).
 - [x] Tester les décisions de rechargement, les fins de ligne, le BOM UTF-8 et le frontmatter Swift. Voir [DocumentReloadTests](MarkdownViewerTests/WebPipelineTests.swift).
-- [ ] Compléter la recette interactive des conflits et d’Enregistrer sous, la comparaison des versions et les vérifications d’impression et d’export.
+- [x] Comparer les sources côte à côte et invalider la confirmation si la version locale, le chemin ou le contenu sur disque change. Tester les instantanés, l’annulation des écritures en attente et la restauration dans une copie sans écrasement. Voir [DraftRecoveryTests](MarkdownViewerTests/DraftRecoveryTests.swift).
+- [x] Vérifier Enregistrer sous, le suivi du nouveau chemin, les exports PDF d’une et de plusieurs pages et le texte extrait dans [FileWatcherTests](MarkdownViewerTests/FileWatcherTests.swift). Le chemin d’export direct évite la pagination sans fin observée avec NSPrintOperation en fenêtre arrière.
+- [x] Mesurer la partie Swift sur quatre tailles dans [Benchmarks](Benchmarks/README.md). Médianes de 1,10 ms, 10,32 ms, 119,84 ms et 584,25 ms pour 10 Ko, 100 Ko, 1 Mo et 5 Mo. Le temps d’ouverture et le rendu WebKit restent à mesurer.
+- [ ] Terminer la recette interactive du conflit, de la restauration après arrêt forcé, de l’impression système et des exports incluant diagrammes et images. Vérifier les déplacements et renommages externes.
 
 - [ ] Unifier le texte dans la session du document. Remplacer la priorité permanente de liveMarkdown sur documentMarkdown dans WebView. Aligner source, aperçu, plan, statistiques et export sur la même révision.
 - [ ] Distinguer modifications locales, sauvegardes internes et écritures externes. En cas de conflit, proposer de conserver la version locale, recharger avec confirmation ou comparer. Livrer la comparaison détaillée en seconde itération si nécessaire.

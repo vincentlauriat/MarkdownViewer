@@ -1,0 +1,84 @@
+#if os(macOS)
+import WebKit
+
+/// Capture a finite set of rectangles. NSPrintOperation can report an endless
+/// page range when a split preview is hosted in a background window.
+@MainActor
+enum PreviewPDF {
+    static func write(_ web: WKWebView, to url: URL) async throws {
+        let paper = NSPrintInfo.shared.paperSize
+        let width = web.bounds.width
+        let zoom = web.pageZoom
+        guard width > 0, paper.width > 72, paper.height > 72, zoom > 0 else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        let scale = (paper.width - 72) / width
+        let limit = (paper.height - 72) / (scale * zoom)
+        // Break before a line of text or a figure crossing a page boundary.
+        // Oversized elements may span several pages.
+        let script = """
+        (() => {
+            const bottom = document.body.getBoundingClientRect().bottom + scrollY;
+            const step = Math.floor(\(limit));
+            if (!(step > 0 && bottom > 0 && bottom <= step * 2000)) return [];
+            const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+            const range = document.createRange();
+            const boxes = [];
+            for (let node; (node = walker.nextNode());) {
+                range.selectNodeContents(node);
+                for (const rect of range.getClientRects()) boxes.push(rect);
+            }
+            for (const el of document.querySelectorAll('img,svg')) boxes.push(el.getBoundingClientRect());
+            boxes.sort((a,b) => a.top - b.top);
+            const edges = [0];
+            let i = 0;
+            while (edges.at(-1) < bottom && edges.length <= 2000) {
+                const start = edges.at(-1);
+                let end = Math.min(start + step, Math.ceil(bottom));
+                while (i < boxes.length && boxes[i].top + scrollY < end) {
+                    const box = boxes[i++];
+                    const top = Math.floor(box.top + scrollY);
+                    if (box.bottom + scrollY > end && top > start && box.height < step) {
+                        end = top;
+                        break;
+                    }
+                }
+                edges.push(end);
+            }
+            return edges.at(-1) >= bottom ? edges : [];
+        })()
+        """
+        guard let edges = try await web.evaluateJavaScript(script) as? [Double], edges.count >= 2 else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        let data = NSMutableData()
+        var box = CGRect(origin: .zero, size: paper)
+        guard let consumer = CGDataConsumer(data: data),
+              let context = CGContext(consumer: consumer, mediaBox: &box, nil) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        let initialText = (web.navigationDelegate as? WebView.Coordinator)?.documentMarkdown
+        for (start, end) in zip(edges, edges.dropFirst()) {
+            let config = WKPDFConfiguration()
+            let rect = CGRect(x: 0, y: start * zoom, width: width, height: (end - start) * zoom)
+            config.rect = rect
+            let slice = try await web.pdf(configuration: config)
+            guard web.bounds.width == width, web.pageZoom == zoom,
+                  initialText == (web.navigationDelegate as? WebView.Coordinator)?.documentMarkdown,
+                  let provider = CGDataProvider(data: slice as CFData),
+                  let page = CGPDFDocument(provider)?.page(at: 1) else {
+                throw CocoaError(.fileWriteUnknown)
+            }
+            context.beginPDFPage(nil)
+            let frame = CGRect(x: 36, y: paper.height - 36 - rect.height * scale,
+                               width: paper.width - 72, height: rect.height * scale)
+            context.concatenate(page.getDrawingTransform(.mediaBox, rect: frame, rotate: 0,
+                                                          preserveAspectRatio: true))
+            context.drawPDFPage(page)
+            context.endPDFPage()
+        }
+        context.closePDF()
+        try (data as Data).write(to: url, options: .atomic)
+    }
+}
+#endif

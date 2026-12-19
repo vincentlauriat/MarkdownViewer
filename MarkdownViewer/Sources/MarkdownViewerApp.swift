@@ -9,7 +9,9 @@ import Sparkle
 struct MarkdownViewerApp: App {
     #if os(macOS)
     private let colorSpacePinner = WindowColorSpacePinner()
-    private let crashRecovery = CrashRecovery()
+    // A hosted test must never consume the user's real recovery marker.
+    private let crashRecovery = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil
+        ? CrashRecovery() : nil
 
     private let updaterController: SPUStandardUpdaterController = {
         let controller = SPUStandardUpdaterController(
@@ -40,6 +42,9 @@ struct MarkdownViewerApp: App {
             // le remplacer entièrement casse le bridge SwiftUI/NSDocument (Save lui-même
             // cesse de fonctionner, vérifié empiriquement).
             CommandGroup(after: .saveItem) {
+                Button("Recover Drafts…") {
+                    DraftStore.current.offerRecovery(automatic: false)
+                }
                 Button("Save As…") {
                     NSApp.sendAction(#selector(NSDocument.saveAs(_:)), to: nil, from: nil)
                 }

@@ -5,8 +5,9 @@ struct ContentView: View {
     let fileURL: URL?
     @State private var commands = NotificationCenter()
     #if os(macOS)
+    @StateObject private var draft = DraftWriter()
     @State private var watcher: FileWatcher?
-    @State private var conflictURL: URL?
+    @State private var conflict: DocumentConflict?
     @State private var reloadError: String?
     #endif
     @SceneStorage("viewMode") private var viewMode: ViewMode = .preview
@@ -80,6 +81,9 @@ struct ContentView: View {
         .focusedSceneValue(\.documentCommands, commands)
         #if os(macOS)
         .onAppear { watch(fileURL) }
+        .alert("Cannot save recovery draft", isPresented: $draft.failed) {
+            Button("OK") {}
+        } message: { Text("Save your changes manually to avoid losing edits.") }
         .onChange(of: fileURL) { watch($0) }
         .onDisappear { watcher?.stop(); watcher = nil }
         .onReceive(commands.publisher(for: .diskChanged)) { note in
@@ -89,16 +93,11 @@ struct ContentView: View {
         .onReceive(commands.publisher(for: .reloadActiveDocument)) { _ in
             if let fileURL { reload(fileURL, manual: true) }
         }
-        .alert("File changed on disk", isPresented: Binding(
-            get: { conflictURL != nil }, set: { if !$0 { conflictURL = nil } }
-        ), presenting: conflictURL) { url in
-            Button("Keep My Edits", role: .cancel) {}
-            Button("Discard Edits and Reload", role: .destructive) {
-                guard fileURL == url else { return }
-                reload(url, manual: true, confirmed: true)
+        .sheet(item: $conflict) { snapshot in
+            ConflictComparison(conflict: snapshot, keep: { conflict = nil }) {
+                guard fileURL == snapshot.url else { conflict = nil; return }
+                reload(snapshot.url, manual: true, approval: snapshot)
             }
-        } message: { _ in
-            Text("Reloading will discard your unsaved changes. Keep your edits to save a separate copy with Save As.")
         }
         .alert("Cannot reload document", isPresented: Binding(
             get: { reloadError != nil }, set: { if !$0 { reloadError = nil } }
@@ -127,17 +126,31 @@ struct ContentView: View {
         }
     }
 
+    private var editorText: Binding<String> {
+        #if os(macOS)
+        let binding = $document
+        return Binding(get: { binding.wrappedValue.text }, set: { [draft, fileURL] text in
+            var next = binding.wrappedValue
+            next.text = text
+            binding.wrappedValue = next
+            draft.edit(next, url: fileURL)
+        })
+        #else
+        return $document.text
+        #endif
+    }
+
     @ViewBuilder
     private var content: some View {
         switch viewMode {
         case .preview:
             WebView(markdown: document.text, zoom: zoomRatio, theme: renderTheme, commands: commands, showFrontmatter: showFrontmatter)
         case .code:
-            MarkdownEditor(text: $document.text, highlightCurrentLine: highlightCurrentLine)
+            MarkdownEditor(text: editorText, highlightCurrentLine: highlightCurrentLine)
         case .split:
             #if os(macOS)
             HSplitView {
-                MarkdownEditor(text: $document.text, highlightCurrentLine: highlightCurrentLine)
+                MarkdownEditor(text: editorText, highlightCurrentLine: highlightCurrentLine)
                     .frame(minWidth: 240)
                 WebView(markdown: document.text, zoom: zoomRatio, theme: renderTheme, commands: commands, showFrontmatter: showFrontmatter)
                     .frame(minWidth: 240)
@@ -145,7 +158,7 @@ struct ContentView: View {
             #else
             // Fallback iPad (HSplitView est macOS-only) : HStack équilibré avec un divider visuel
             HStack(spacing: 0) {
-                MarkdownEditor(text: $document.text, highlightCurrentLine: highlightCurrentLine)
+                MarkdownEditor(text: editorText, highlightCurrentLine: highlightCurrentLine)
                 Divider()
                 WebView(markdown: document.text, zoom: zoomRatio, theme: renderTheme, commands: commands, showFrontmatter: showFrontmatter)
             }
@@ -264,7 +277,7 @@ struct ContentView: View {
     private func watch(_ url: URL?) {
         watcher?.stop()
         watcher = nil
-        conflictURL = nil
+        conflict = nil
         guard let url else { return }
         // Capture the command center only, never the view that owns the watcher.
         let center = commands
@@ -273,7 +286,7 @@ struct ContentView: View {
         }
     }
 
-    private func reload(_ url: URL, manual: Bool, confirmed: Bool = false) {
+    private func reload(_ url: URL, manual: Bool, approval: DocumentConflict? = nil) {
         guard let native = NSDocumentController.shared.document(for: url),
               native.fileURL == url, let type = native.fileType else {
             if manual { reloadError = "The file is no longer available at its original location." }
@@ -281,15 +294,23 @@ struct ContentView: View {
         }
         do {
             let disk = try MarkdownDocument(data: Data(contentsOf: url))
-            switch document.reloadDecision(disk: disk, edited: native.isDocumentEdited,
+            // A second external write invalidates the previously reviewed pair.
+            let confirmed = approval?.matches(url: url, local: document, disk: disk) == true
+            switch document.reloadDecision(disk: disk, edited: native.isDocumentEdited || conflict != nil,
                                            confirmed: confirmed) {
-            case .ignore: return
-            case .confirm: conflictURL = url
+            case .ignore:
+                draft.clear()
+                conflict = nil
+            case .confirm:
+                conflict = DocumentConflict(url: url, local: document, disk: disk)
             case .reload:
                 // Let DocumentGroup replace the model without marking it as a user edit.
                 try native.revert(toContentsOf: url, ofType: type)
+                draft.clear()
+                conflict = nil
             }
         } catch {
+            conflict = nil
             reloadError = error.localizedDescription
         }
     }

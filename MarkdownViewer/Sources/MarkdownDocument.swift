@@ -34,6 +34,11 @@ struct MarkdownDocument: FileDocument {
         text = usesCRLF ? raw.replacingOccurrences(of: "\r\n", with: "\n") : raw
     }
 
+    var formatDescription: String {
+        let endings = usesCRLF ? "CRLF" : (text.contains { $0 == "\r\n" } ? "Mixed" : "LF")
+        return (hasBOM ? "UTF-8 BOM" : "UTF-8") + " · " + endings
+    }
+
     var encoded: Data {
         let output = usesCRLF ? text.replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\n", with: "\r\n") : text
