@@ -42,6 +42,7 @@ Total initial de 44 à 71 jours, hors surcoût Duo. Les trois premiers sprints s
 
 - [x] Identifier les révisions du document, écarter les analyses périmées, synchroniser les accents Unicode et contrôler la génération du rendu entre les pages PDF. Voir testRevisionTracksCanonicalUnicodeEdits et testExternalSaveUpdatesOnlyItsDocumentWindow.
 - [ ] Vérifier en interaction la navigation et l’export pendant une saisie rapide et une annulation.
+- [x] Ne plus signaler de conflit après une sauvegarde de l’app suivie d’une saisie, suivre sans alerte un fichier déplacé, conserver le texte d’un fichier supprimé jusqu’à son retour, effacer le brouillon après Enregistrer sous et vérifier que l’enregistrement automatique n’écrase pas un contenu externe. Voir [DocumentIntegrityTests](MarkdownViewerTests/DocumentIntegrityTests.swift).
 - [ ] Distinguer modifications locales, sauvegardes internes et écritures externes. En cas de conflit, proposer de conserver la version locale, recharger avec confirmation ou comparer. Livrer la comparaison détaillée en seconde itération si nécessaire.
 - [ ] Gérer renommage, remplacement atomique, déplacement et suppression. Réattacher FileWatcher après Enregistrer sous. Préserver LF, CRLF et BOM UTF-8. Harmoniser le YAML entre WebPipeline, MarkdownOutline et render.js. Expliquer les erreurs de lecture et d’écriture.
 - [ ] Cibler la fenêtre active via FocusedValues pour le mode, la recherche, le zoom, le frontmatter, le rechargement, l’impression et l’export.

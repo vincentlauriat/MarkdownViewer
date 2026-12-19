@@ -176,7 +176,11 @@ struct ContentView: View {
         .alert("Cannot save recovery draft", isPresented: $draft.failed) {
             Button("OK") {}
         } message: { Text("Save your changes manually to avoid losing edits.") }
-        .onChange(of: fileURL) { watch($0) }
+        .onChange(of: fileURL) { url in
+            watch(url)
+            // Save As writes the new file before it is watched: compare once now.
+            if let url { reload(url, manual: false) }
+        }
         .onDisappear { watcher?.stop(); watcher = nil }
         .onReceive(commands.publisher(for: .diskChanged)) { note in
             guard let url = note.object as? URL, url == fileURL else { return }
@@ -407,6 +411,17 @@ struct ContentView: View {
               native.fileURL == url, let type = native.fileType else {
             if manual { reloadError = "The file is no longer available at its original location." }
             return
+        }
+        if !manual {
+            // The old path of a moved or deleted file has nothing to load. The
+            // watcher reports it again if it comes back.
+            guard let modified = try? FileManager.default
+                .attributesOfItem(atPath: url.path)[.modificationDate] as? Date else { return }
+            // NSDocument records the date of its own saves. Text typed since then
+            // is newer than the file, not in conflict with it. A whole-second date may
+            // come from a volume too coarse to tell two writes apart: compare bytes.
+            if conflict == nil, native.isDocumentEdited, modified == native.fileModificationDate,
+               modified.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1) != 0 { return }
         }
         do {
             let disk = try MarkdownDocument(data: Data(contentsOf: url))
