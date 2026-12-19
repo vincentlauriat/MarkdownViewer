@@ -36,13 +36,18 @@ jobs:
             build | tail -20
 
       - name: Run unit tests
+        # A blocked test is stopped and named, and the log is readable while it runs.
+        timeout-minutes: 15
         run: |
           set -o pipefail
           xcodebuild -project MarkdownViewer.xcodeproj \
             -scheme MarkdownViewer \
             -configuration Debug \
             -derivedDataPath build \
-            test | tail -60
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 120 \
+            -maximum-test-execution-time-allowance 120 \
+            test | grep --line-buffered -E "^Test |Executed|error:|[*][*] "
 
   ios:
     name: Build (iOS Simulator)

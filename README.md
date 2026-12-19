@@ -35,7 +35,7 @@ It is a true native macOS document app — multi‑window, multi‑file, dark‑
 | 🎨 **GitHub‑flavoured rendering** | `markdown-it` + GFM tables + task lists |
 | 🌈 **Syntax highlighting** | `highlight.js` with GitHub light/dark themes |
 | 🧮 **Math** | Inline `$E=mc^2$` and display `$$ … $$` via KaTeX, matrices included; `$5 and $10` stays text |
-| 📊 **Diagrams** | Mermaid graphs, sequence diagrams, flowcharts |
+| 📊 **Diagrams** | Mermaid flowcharts, sequence, class and Gantt diagrams, file trees…; one broken diagram leaves the others intact |
 | ☑️ **Task lists** | Render `- [x]` / `- [ ]` natively |
 | 🔍 **Find** | `Cmd+F` opens a native search bar, `Cmd+G` / `Cmd+Shift+G` to navigate |
 | 🗂️ **Document outline** | Toolbar menu lists the document's headings (indented by level) — pick one to jump straight to it |
@@ -157,7 +157,7 @@ From now on, double‑clicking any `.md` opens it in MarkdownViewer in a new win
 | Markdown parser | [markdown-it](https://github.com/markdown-it/markdown-it) 14 | CommonMark + GFM, plugin‑friendly |
 | Code highlight | [highlight.js](https://highlightjs.org) 11 | Tiny, ships GitHub themes |
 | Math | [KaTeX](https://katex.org) 0.19 | Server‑grade quality, fast |
-| Diagrams | [Mermaid](https://mermaid.js.org) 10 | De‑facto standard |
+| Diagrams | [Mermaid](https://mermaid.js.org) 11 | De‑facto standard |
 | Sanitisation | [DOMPurify](https://github.com/cure53/DOMPurify) 3 | Defence in depth on top of `html: false` |
 | Style | [github-markdown-css](https://github.com/sindresorhus/github-markdown-css) 5 | Familiar look, light + dark variants |
 | File watching | `DispatchSource.makeFileSystemObjectSource` | Low‑level, robust, debounced |

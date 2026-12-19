@@ -153,6 +153,59 @@ final class PreviewPolicyTests: XCTestCase {
         try await check("document.querySelectorAll('.mermaid svg').length === 2")
         try await check("!window.pwned && !document.querySelector('#content script, #content [onerror]')")
         try await check("!/javascript:/i.test(document.getElementById('content').innerHTML)")
+        // One broken diagram leaves the others alone, and nothing draws outside its diagram.
+        let mixed = #"""
+        # Top
+
+        ```mermaid
+        %%{init: {"theme":"base","themeVariables":{"primaryColor":"notacolor"}}}%%
+        graph TD
+        A-->B
+        ```
+
+        ```mermaid
+        graph TD
+        A[broken-->
+        ```
+
+        ```mermaid
+        graph TD
+        A["<div style='position:fixed;top:0;left:0;width:2000px;height:2000px'>x</div>"]-->B
+        ```
+
+        ```mermaid
+        treeView-beta
+        "root"
+            "file"
+        ```
+        """#
+        _ = try await view.callAsyncJavaScript("setTheme('dark'); renderMarkdown(input); await window.renderReady; return true",
+                                               arguments: ["input": mixed], in: nil, contentWorld: .page)
+        try await check("""
+            [...document.querySelectorAll('.mermaid')].map(e => !!e.querySelector('svg')).join() === 'false,false,true,true'
+            """)
+        try await check("""
+            [...document.querySelectorAll('.mermaid')].filter(e => e.textContent === 'Diagram unavailable').length === 2
+            """)
+        try await check("getComputedStyle(document.querySelector('.treeView-node-label')).fill !== 'rgb(0, 0, 0)'")
+        try await check("""
+            (() => { const r = document.querySelector('h1').getBoundingClientRect();
+                return document.elementFromPoint(r.left + 5, r.top + 5).tagName === 'H1'; })()
+            """)
+        // Once corrected, the document draws again. A diagram wider than the page can be scrolled.
+        let wide = """
+        ```mermaid
+        %%{init: {"flowchart":{"useMaxWidth":false}}}%%
+        graph LR
+        \((0..<40).map { "N\($0)[Step number \($0)]" }.joined(separator: "-->"))
+        ```
+        """
+        _ = try await view.callAsyncJavaScript("renderMarkdown(input); await window.renderReady; return true",
+                                               arguments: ["input": wide], in: nil, contentWorld: .page)
+        try await check("""
+            (() => { const e = document.querySelector('.mermaid'); e.scrollLeft = 1e6;
+                return !!e.querySelector('svg') && e.scrollLeft > 1000; })()
+            """)
         try await check("window.DOMPurify = undefined; renderMarkdown('# Raw'); document.querySelector('pre').textContent === '# Raw' && !document.querySelector('h1')")
     }
 }

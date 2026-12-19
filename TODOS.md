@@ -149,9 +149,9 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] Formules : markdown-it retirait des `\` avant KaTeX (`\\` des matrices et `\,` perdus) ; extraire les formules avant l'analyse Markdown
 - [x] Mermaid 11.17.2 (DOMPurify 3.4.12 inclus, avis restants non applicables)
 - [ ] Mermaid 13 : réécriture sans nettoyage HTML, sortie le 2026-12-16 ; à réévaluer quand elle aura mûri
-- [ ] Mermaid : une couleur invalide casse tous les diagrammes jusqu'au rechargement (appeler `mermaid.mermaidAPI.reset()` après un échec)
-- [ ] Mermaid : un libellé en `position:fixed` peut dessiner hors de son diagramme (`contain: paint` sur `.mermaid`)
-- [ ] Mermaid : texte de `treeView` presque illisible en thème sombre
+- [x] Mermaid : une couleur invalide casse tous les diagrammes jusqu'au rechargement (appeler `mermaid.mermaidAPI.reset()` après un échec)
+- [x] Mermaid : un libellé en `position:fixed` peut dessiner hors de son diagramme (`contain: paint` sur `.mermaid`)
+- [x] Mermaid : texte de `treeView` presque illisible en thème sombre
 - [ ] Quick Look : l'erreur tardive d'une ancienne page pourrait toucher la nouvelle (comparer aussi la vue web)
 - [x] Quick Look : texte brut si WebKit s'arrête ou ne répond plus
 - [ ] Aperçu bloqué : taper sans pause repousse le passage au texte brut (le délai repart à chaque modification)

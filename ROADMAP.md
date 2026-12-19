@@ -64,7 +64,8 @@ Total initial de 44 à 71 jours, hors surcoût Duo. Les trois premiers sprints s
 - [ ] Ouvrir HTTPS dans le navigateur, HTTP selon préférence et mailto dans le client mail sur action explicite. Résoudre les ancres dans la page, les .md relatifs dans l’app et les images locales dans le périmètre autorisé. Demander l’accès hors périmètre. Refuser javascript: et les schémas inconnus.
 - [ ] Contenu distant dans l’app avec choix demander par défaut, autoriser ou bloquer. Bloquer les ressources non sécurisées par défaut. Dans Quick Look, aucun chargement distant automatique. Couvrir les images, polices et redirections.
 - [x] Établir un manifeste des ressources web avec versions et empreintes SHA-256 vérifiées avant installation. Auditer les dépendances, produire une SBOM, détecter les secrets et masquer chemins et données personnelles dans les journaux.
-- [ ] Contrôler les entitlements, étudier App Sandbox et automatiser les vérifications du Hardened Runtime, des signatures, de la notarisation agrafée et de Sparkle déjà prévus par Scripts/release.sh.
+- [x] Contrôler les entitlements et automatiser les vérifications du Hardened Runtime, des signatures, de la notarisation agrafée et de Sparkle dans Scripts/release.sh.
+- [x] App Sandbox étudié le 19 décembre 2026 sur une copie signée, puis écarté tant que l'App Store n'est pas visé : il coupe l'accès aux images placées à côté du document et au fichier supprimé puis recréé. L'extension Quick Look reste en sandbox.
 - [x] Borner la complexité et le temps de rendu des documents coûteux : limites de taille et de nombre, page bloquée remplacée par le texte brut dans l’app et Quick Look.
 
 **Validation** — Tester hors ligne, avec une ressource distante témoin, une bibliothèque absente, des liens interdits et une empreinte erronée. Vérifier l’absence de requête de contenu avant accord, le repli en texte et le refus d’une ressource altérée.

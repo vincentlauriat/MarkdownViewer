@@ -54,6 +54,8 @@
         .mermaid {
             text-align: center;
             margin: 1em 0;
+            contain: paint;  /* a label cannot draw over the rest of the page */
+            overflow-x: auto;
         }
         /* YAML frontmatter (Obsidian / Tolaria / Jekyll) */
         .frontmatter {
@@ -98,6 +100,7 @@
         .code-tools-row a { margin-left: auto; padding: 4px 8px; }
         .wrap-code pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
         @media print { .code-tools .code-tools-row { display: none; } }
+        @media print { .mermaid svg { max-width: 100%; height: auto; } }  /* paper does not scroll */
     </style>
 </head>
 <body data-theme="light">
