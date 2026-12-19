@@ -113,6 +113,7 @@ final class PreviewPolicyTests: XCTestCase {
         try await check("window.copyCode(0).trim() === 'let value = 1'")
         try await check("window.setReadingStyle(\(StoredReading().rawValue)); document.getElementById('content').style.maxWidth === '880px'")
         try await check("!!document.querySelector('.mermaid svg')")
+        try await checkMath(in: view)
         // With Mermaid 10.9.1 this chart looped forever.
         let gantt = """
         ```mermaid
@@ -158,5 +159,53 @@ final class AdaptiveLayoutTests: XCTestCase {
         XCTAssertLessThan(layout.preview.maxY, fold.minY)
         XCTAssertGreaterThan(layout.source.minY, fold.maxY)
         XCTAssertNil(SplitFrames.resolve(size: CGSize(width: 740, height: 450), division: fold))
+    }
+}
+
+extension PreviewPolicyTests {
+    /// Every formula must reach KaTeX exactly as written; other dollars stay text.
+    @MainActor
+    private func checkMath(in view: WKWebView) async throws {
+        let script = """
+            renderMarkdown(input); await window.renderReady;
+            return {tex: Array.from(document.querySelectorAll('annotation')).map(e => e.textContent.trim()),
+                    display: document.querySelectorAll('.katex-display').length,
+                    errors: document.querySelectorAll('.katex-error').length,
+                    headings: document.querySelectorAll('#content > h1, #content > h2').length,
+                    text: document.getElementById('content').innerText.trim()}
+            """
+        let cases: [(source: String, tex: [String], display: Int)] = [
+            (#"$$\begin{pmatrix} a & b \\ c & d \end{pmatrix}$$"#, [#"\begin{pmatrix} a & b \\ c & d \end{pmatrix}"#], 1),
+            (#"Inline $x\,dx$, $a_1 * b_1 * c_1$ and $\{a\}$."#, [#"x\,dx"#, "a_1 * b_1 * c_1", #"\{a\}"#], 0),
+            ("where\n$$\na\n=\n- b\n$$\nend\n\n# Title", ["a\n=\n- b"], 1),
+            // KaTeX refuses "#", but it must not become a heading.
+            ("$$\n# c\n$$\n\n# Title", [], 0),
+            ("> $$\n> x \\\\\n> y\n> $$", ["x \\\\\ny"], 1),
+            ("- item\n  $$\n  x\n  $$", ["x"], 1),
+            ("Text $$x$$ text", ["x"], 1),
+            (#"\\(a+b\\) and \\[c\\]"#, ["a+b", "c"], 1),
+            (#"$\text{\$5}$"#, [#"\text{\$5}"#], 0),
+            ("| a |\n|---|\n| $x_1$ |", ["x_1"], 0),
+            ("$5 and $10, $HOME and $PATH", [], 0),
+            (#"\$a\$ \[b\] \(c\)"#, [], 0),
+            ("`$x$`\n\n```\n$$\ny\n$$\n```\n\n    $z$", [], 0),
+            ("$$\nnot closed\n\n# Title", [], 0),
+            ("$$ $$\n\n$$$$", [], 0),
+        ]
+        for item in cases {
+            let value = try await view.callAsyncJavaScript(script, arguments: ["input": item.source], in: nil, contentWorld: .page)
+            let result = try XCTUnwrap(value as? [String: Any])
+            XCTAssertEqual(result["tex"] as? [String], item.tex, item.source)
+            XCTAssertEqual(result["display"] as? Int, item.display, item.source)
+            XCTAssertEqual(result["headings"] as? Int, MarkdownOutline.headings(in: item.source).count, item.source)
+            if !item.source.contains("# c") { XCTAssertEqual(result["errors"] as? Int, 0, item.source) }
+            if item.source.hasPrefix("$5") { XCTAssertEqual(result["text"] as? String, item.source) }
+        }
+        let many = try await view.callAsyncJavaScript(
+            "renderMarkdown('$x$ '.repeat(10001)); await window.renderReady; return document.querySelectorAll('.katex').length",
+            arguments: [:], in: nil, contentWorld: .page)
+        XCTAssertEqual(many as? Int, 10000, "Later formulas stay as source")
+        let escaped = try await view.evaluateJavaScript(#"renderMarkdown('$<img src=x onerror=alert(1)>$'); document.querySelector('#content img') === null"#)
+        XCTAssertEqual(escaped as? Bool, true)
     }
 }

@@ -48,7 +48,7 @@
 │   └── vendor/                                   │
 │       ├── markdown-it · markdown-it-task-lists  │
 │       ├── highlight.js + GitHub themes          │
-│       ├── katex + auto-render + fonts           │
+│       ├── katex + fonts                        │
 │       ├── mermaid                               │
 │       ├── dompurify                             │
 │       └── github-markdown.css                   │
@@ -206,6 +206,7 @@ MarkdownViewerQL/                — Quick Look preview extension (macOS, v0.8)
 ## Things to watch
 
 - **`WKWebView` security**: JavaScript is enabled, `markdown-it` runs with `html: false`, and DOMPurify wraps the output before injection — no untrusted HTML reaches the DOM. Navigation is intercepted in `decidePolicyFor`: external link clicks open via `NSWorkspace.shared.open`, everything else is denied.
+- **Math**: `render.js` takes formulas out during Markdown parsing, so that backslashes and underscores reach KaTeX unchanged. `MarkdownOutline.swift` skips `$$` blocks by the same rule. At most 10,000 formulas are rendered, within 5 s; the others stay as source.
 - **Web process stops**: when WebKit's content process crashes, the preview is loaded again. A document that stops it twice is shown as plain text, with a bar to try again, until it is edited (`WebView.Coordinator`).
 - **Dependencies**: web libraries are pinned by SHA-256 and Sparkle by exact version. `Scripts/audit-dependencies.py` checks them against osv.dev every week and when they change.
 - **Local relative images**: must be resolved against the file's parent directory. Currently delegated to `WKWebView` since the app is not sandboxed; if sandbox is enabled later, a security-scoped bookmark on the parent directory is required and `loadFileURL(_:allowingReadAccessTo:)` must be reapplied.

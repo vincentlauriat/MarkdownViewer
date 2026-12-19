@@ -34,7 +34,7 @@ It is a true native macOS document app — multi‑window, multi‑file, dark‑
 | 🌗 **Dark mode** | Follows the system theme automatically, syncs with `effectiveAppearance` |
 | 🎨 **GitHub‑flavoured rendering** | `markdown-it` + GFM tables + task lists |
 | 🌈 **Syntax highlighting** | `highlight.js` with GitHub light/dark themes |
-| 🧮 **Math** | Inline `$E=mc^2$` and display `$$ … $$` via KaTeX |
+| 🧮 **Math** | Inline `$E=mc^2$` and display `$$ … $$` via KaTeX, matrices included; prices such as `$5` stay text |
 | 📊 **Diagrams** | Mermaid graphs, sequence diagrams, flowcharts |
 | ☑️ **Task lists** | Render `- [x]` / `- [ ]` natively |
 | 🔍 **Find** | `Cmd+F` opens a native search bar, `Cmd+G` / `Cmd+Shift+G` to navigate |
@@ -139,7 +139,7 @@ From now on, double‑clicking any `.md` opens it in MarkdownViewer in a new win
 │   └── vendor/                                    │
 │       ├── markdown-it · markdown-it-task-lists   │
 │       ├── highlight.js + GitHub themes           │
-│       ├── katex + auto-render + fonts            │
+│       ├── katex + fonts                         │
 │       ├── mermaid                                │
 │       ├── dompurify                              │
 │       └── github-markdown.css                    │
@@ -156,7 +156,7 @@ From now on, double‑clicking any `.md` opens it in MarkdownViewer in a new win
 | Rendering host | `WKWebView` via `NSViewRepresentable` | Lets us reuse the rich JS Markdown ecosystem |
 | Markdown parser | [markdown-it](https://github.com/markdown-it/markdown-it) 14 | CommonMark + GFM, plugin‑friendly |
 | Code highlight | [highlight.js](https://highlightjs.org) 11 | Tiny, ships GitHub themes |
-| Math | [KaTeX](https://katex.org) 0.16 | Server‑grade quality, fast |
+| Math | [KaTeX](https://katex.org) 0.19 | Server‑grade quality, fast |
 | Diagrams | [Mermaid](https://mermaid.js.org) 10 | De‑facto standard |
 | Sanitisation | [DOMPurify](https://github.com/cure53/DOMPurify) 3 | Defence in depth on top of `html: false` |
 | Style | [github-markdown-css](https://github.com/sindresorhus/github-markdown-css) 5 | Familiar look, light + dark variants |
