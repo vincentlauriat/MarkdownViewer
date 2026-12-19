@@ -2,6 +2,13 @@ import SwiftUI
 
 struct ContentView: View {
     @Binding var document: MarkdownDocument
+    let fileURL: URL?
+    @State private var commands = NotificationCenter()
+    #if os(macOS)
+    @State private var watcher: FileWatcher?
+    @State private var conflictURL: URL?
+    @State private var reloadError: String?
+    #endif
     @SceneStorage("viewMode") private var viewMode: ViewMode = .preview
     @SceneStorage("showFrontmatter") private var showFrontmatter: Bool = false
     @SceneStorage("zoomRatio") private var zoomRatio: Double = 1.0
@@ -69,28 +76,53 @@ struct ContentView: View {
         .onAppear {
             // S'assure qu'un mode invalide pour la plateforme retombe sur Preview
             if !availableModes.contains(viewMode) { viewMode = .preview }
-            broadcastFrontmatter()
         }
-        .onChange(of: showFrontmatter) { _ in broadcastFrontmatter() }
-        .onReceive(NotificationCenter.default.publisher(for: .toggleFindBar)) { _ in
+        .focusedSceneValue(\.documentCommands, commands)
+        #if os(macOS)
+        .onAppear { watch(fileURL) }
+        .onChange(of: fileURL) { watch($0) }
+        .onDisappear { watcher?.stop(); watcher = nil }
+        .onReceive(commands.publisher(for: .diskChanged)) { note in
+            guard let url = note.object as? URL, url == fileURL else { return }
+            reload(url, manual: false)
+        }
+        .onReceive(commands.publisher(for: .reloadActiveDocument)) { _ in
+            if let fileURL { reload(fileURL, manual: true) }
+        }
+        .alert("File changed on disk", isPresented: Binding(
+            get: { conflictURL != nil }, set: { if !$0 { conflictURL = nil } }
+        ), presenting: conflictURL) { url in
+            Button("Keep My Edits", role: .cancel) {}
+            Button("Discard Edits and Reload", role: .destructive) {
+                guard fileURL == url else { return }
+                reload(url, manual: true, confirmed: true)
+            }
+        } message: { _ in
+            Text("Reloading will discard your unsaved changes. Keep your edits to save a separate copy with Save As.")
+        }
+        .alert("Cannot reload document", isPresented: Binding(
+            get: { reloadError != nil }, set: { if !$0 { reloadError = nil } }
+        )) { Button("OK") {} } message: { Text(reloadError ?? "") }
+        #endif
+        .onReceive(commands.publisher(for: .toggleFindBar)) { _ in
             if showFind { showFind = false; findQuery = "" } else { showFind = true }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .toggleViewMode)) { _ in
+        .onReceive(commands.publisher(for: .toggleViewMode)) { _ in
             // Cycle uniquement parmi les modes disponibles pour la plateforme
             let modes = availableModes
             guard let i = modes.firstIndex(of: viewMode) else { viewMode = modes[0]; return }
             viewMode = modes[(i + 1) % modes.count]
         }
-        .onReceive(NotificationCenter.default.publisher(for: .zoomIn)) { _ in
+        .onReceive(commands.publisher(for: .zoomIn)) { _ in
             zoomRatio = min(Self.zoomMax, zoomRatio + Self.zoomStep)
         }
-        .onReceive(NotificationCenter.default.publisher(for: .zoomOut)) { _ in
+        .onReceive(commands.publisher(for: .zoomOut)) { _ in
             zoomRatio = max(Self.zoomMin, zoomRatio - Self.zoomStep)
         }
-        .onReceive(NotificationCenter.default.publisher(for: .zoomReset)) { _ in
+        .onReceive(commands.publisher(for: .zoomReset)) { _ in
             zoomRatio = 1.0
         }
-        .onReceive(NotificationCenter.default.publisher(for: .toggleCurrentLineHighlight)) { _ in
+        .onReceive(commands.publisher(for: .toggleCurrentLineHighlight)) { _ in
             highlightCurrentLine.toggle()
         }
     }
@@ -99,7 +131,7 @@ struct ContentView: View {
     private var content: some View {
         switch viewMode {
         case .preview:
-            WebView(markdown: document.text, zoom: zoomRatio, theme: renderTheme)
+            WebView(markdown: document.text, zoom: zoomRatio, theme: renderTheme, commands: commands, showFrontmatter: showFrontmatter)
         case .code:
             MarkdownEditor(text: $document.text, highlightCurrentLine: highlightCurrentLine)
         case .split:
@@ -107,7 +139,7 @@ struct ContentView: View {
             HSplitView {
                 MarkdownEditor(text: $document.text, highlightCurrentLine: highlightCurrentLine)
                     .frame(minWidth: 240)
-                WebView(markdown: document.text, zoom: zoomRatio, theme: renderTheme)
+                WebView(markdown: document.text, zoom: zoomRatio, theme: renderTheme, commands: commands, showFrontmatter: showFrontmatter)
                     .frame(minWidth: 240)
             }
             #else
@@ -115,7 +147,7 @@ struct ContentView: View {
             HStack(spacing: 0) {
                 MarkdownEditor(text: $document.text, highlightCurrentLine: highlightCurrentLine)
                 Divider()
-                WebView(markdown: document.text, zoom: zoomRatio, theme: renderTheme)
+                WebView(markdown: document.text, zoom: zoomRatio, theme: renderTheme, commands: commands, showFrontmatter: showFrontmatter)
             }
             #endif
         }
@@ -225,10 +257,41 @@ struct ContentView: View {
     }
 
     private func post(_ name: Notification.Name, userInfo: [AnyHashable: Any]? = nil) {
-        NotificationCenter.default.post(name: name, object: nil, userInfo: userInfo)
+        commands.post(name: name, object: nil, userInfo: userInfo)
     }
 
-    private func broadcastFrontmatter() {
-        post(.setFrontmatterVisibility, userInfo: ["visible": showFrontmatter])
+    #if os(macOS)
+    private func watch(_ url: URL?) {
+        watcher?.stop()
+        watcher = nil
+        conflictURL = nil
+        guard let url else { return }
+        // Capture the command center only, never the view that owns the watcher.
+        let center = commands
+        watcher = FileWatcher(url: url) {
+            center.post(name: .diskChanged, object: url)
+        }
     }
+
+    private func reload(_ url: URL, manual: Bool, confirmed: Bool = false) {
+        guard let native = NSDocumentController.shared.document(for: url),
+              native.fileURL == url, let type = native.fileType else {
+            if manual { reloadError = "The file is no longer available at its original location." }
+            return
+        }
+        do {
+            let disk = try MarkdownDocument(data: Data(contentsOf: url))
+            switch document.reloadDecision(disk: disk, edited: native.isDocumentEdited,
+                                           confirmed: confirmed) {
+            case .ignore: return
+            case .confirm: conflictURL = url
+            case .reload:
+                // Let DocumentGroup replace the model without marking it as a user edit.
+                try native.revert(toContentsOf: url, ofType: type)
+            }
+        } catch {
+            reloadError = error.localizedDescription
+        }
+    }
+    #endif
 }

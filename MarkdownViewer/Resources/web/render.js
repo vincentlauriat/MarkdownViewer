@@ -71,9 +71,9 @@
 
     function extractFrontmatter(text) {
         // Bloc YAML délimité par --- au début du fichier (Obsidian / Tolaria / Jekyll)
-        const m = text.match(/^---\s*\r?\n([\s\S]*?)\r?\n---\s*(?:\r?\n|$)/);
+        const m = text.match(/^[ \t]*---[ \t]*\r?\n(?:([\s\S]*?)\r?\n)??[ \t]*---[ \t]*(?:\r?\n|$)/);
         if (!m) return { yaml: null, body: text };
-        return { yaml: m[1], body: text.slice(m[0].length) };
+        return { yaml: m[1] || "", body: text.slice(m[0].length) };
     }
 
     function escapeHtml(s) {

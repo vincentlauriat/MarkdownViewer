@@ -7,6 +7,9 @@ extension UTType {
 
 struct MarkdownDocument: FileDocument {
     var text: String
+    private var hasBOM = false
+    private var usesCRLF = false
+    private static let bom = Data([0xef, 0xbb, 0xbf])
 
     static var readableContentTypes: [UTType] { [.markdown, .plainText] }
 
@@ -15,15 +18,40 @@ struct MarkdownDocument: FileDocument {
     }
 
     init(configuration: ReadConfiguration) throws {
-        guard let data = configuration.file.regularFileContents,
-              let text = String(data: data, encoding: .utf8)
-        else {
+        guard let data = configuration.file.regularFileContents else {
             throw CocoaError(.fileReadCorruptFile)
         }
-        self.text = text
+        try self.init(data: data)
+    }
+
+    init(data: Data) throws {
+        hasBOM = data.starts(with: Self.bom)
+        guard let raw = String(data: data.dropFirst(hasBOM ? 3 : 0), encoding: .utf8) else {
+            throw CocoaError(.fileReadInapplicableStringEncoding)
+        }
+        // Normalize uniform CRLF files for editing. Leave mixed files untouched.
+        usesCRLF = raw.contains { $0 == "\r\n" } && !raw.contains { $0 == "\n" }
+        text = usesCRLF ? raw.replacingOccurrences(of: "\r\n", with: "\n") : raw
+    }
+
+    var encoded: Data {
+        let output = usesCRLF ? text.replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\n", with: "\r\n") : text
+        var data = hasBOM ? Self.bom : Data()
+        data.append(contentsOf: output.utf8)
+        return data
+    }
+
+    enum ReloadDecision { case ignore, confirm, reload }
+
+    func reloadDecision(disk: MarkdownDocument, edited: Bool,
+                        confirmed: Bool = false) -> ReloadDecision {
+        if encoded == disk.encoded { return .ignore }
+        if edited && !confirmed { return .confirm }
+        return .reload
     }
 
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
-        FileWrapper(regularFileWithContents: Data(text.utf8))
+        FileWrapper(regularFileWithContents: encoded)
     }
 }

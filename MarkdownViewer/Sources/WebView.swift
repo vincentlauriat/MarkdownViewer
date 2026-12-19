@@ -17,7 +17,10 @@ struct WebView: NSViewRepresentable {
     var zoom: Double = 1.0
     var theme: RenderTheme = .auto
 
-    func makeCoordinator() -> Coordinator { Coordinator() }
+    var commands = NotificationCenter()
+    var showFrontmatter = false
+
+    func makeCoordinator() -> Coordinator { Coordinator(commands: commands) }
 
     func makeNSView(context: Context) -> WKWebView {
         context.coordinator.themeOverride = theme
@@ -28,6 +31,7 @@ struct WebView: NSViewRepresentable {
 
     func updateNSView(_ webView: WKWebView, context: Context) {
         context.coordinator.documentMarkdown = markdown
+        context.coordinator.lastFrontmatterVisible = showFrontmatter
         if context.coordinator.themeOverride != theme {
             context.coordinator.setThemeOverride(theme)
         }
@@ -43,7 +47,10 @@ struct WebView: UIViewRepresentable {
     var zoom: Double = 1.0  // ignoré sur iOS (WKWebView.pageZoom est macOS-only)
     var theme: RenderTheme = .auto
 
-    func makeCoordinator() -> Coordinator { Coordinator() }
+    var commands = NotificationCenter()
+    var showFrontmatter = false
+
+    func makeCoordinator() -> Coordinator { Coordinator(commands: commands) }
 
     func makeUIView(context: Context) -> WKWebView {
         context.coordinator.themeOverride = theme
@@ -52,6 +59,7 @@ struct WebView: UIViewRepresentable {
 
     func updateUIView(_ webView: WKWebView, context: Context) {
         context.coordinator.documentMarkdown = markdown
+        context.coordinator.lastFrontmatterVisible = showFrontmatter
         if context.coordinator.themeOverride != theme {
             context.coordinator.setThemeOverride(theme)
         }
@@ -103,7 +111,7 @@ extension WebView {
 
         context.coordinator.webView = webView
         context.coordinator.observeAppearance()
-        context.coordinator.observeReloadCommand()
+        context.coordinator.observeCommands()
         loadBundle(into: webView)
         return webView
     }
@@ -123,11 +131,15 @@ extension WebView {
         weak var webView: WKWebView?
         var documentMarkdown: String = ""
         var themeOverride: RenderTheme = .auto
-        private var liveMarkdown: String?
+        let commands: NotificationCenter
+
+        init(commands: NotificationCenter) {
+            self.commands = commands
+        }
+
         private var bundleReady = false
         var lastFrontmatterVisible: Bool = false
         private var observers: [NSObjectProtocol] = []
-        private var fileWatcher: FileWatcher?
         private var lastFindQuery: String = ""
         #if os(macOS)
         private var appearanceObservation: NSKeyValueObservation?
@@ -196,8 +208,7 @@ extension WebView {
 
         // MARK: - Notifications
 
-        func observeReloadCommand() {
-            observe(.reloadActiveDocument) { [weak self] _ in self?.reloadFromDisk() }
+        func observeCommands() {
             observe(.printActiveDocument) { [weak self] _ in self?.printDocument() }
             observe(.findRequest) { [weak self] note in
                 guard let info = note.userInfo,
@@ -208,10 +219,6 @@ extension WebView {
             }
             observe(.findNext) { [weak self] _ in self?.runFind(query: nil, forward: true) }
             observe(.findPrevious) { [weak self] _ in self?.runFind(query: nil, forward: false) }
-            observe(.setFrontmatterVisibility) { [weak self] note in
-                let visible = (note.userInfo?["visible"] as? Bool) ?? true
-                self?.applyFrontmatterVisibility(visible)
-            }
             observe(.scrollToHeadingRequest) { [weak self] note in
                 guard let index = note.userInfo?["index"] as? Int else { return }
                 self?.scrollToHeading(index: index)
@@ -222,7 +229,7 @@ extension WebView {
         }
 
         private func observe(_ name: Notification.Name, action: @escaping @MainActor @Sendable (Notification) -> Void) {
-            let token = NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { note in
+            let token = commands.addObserver(forName: name, object: nil, queue: .main) { note in
                 Task { @MainActor in action(note) }
             }
             observers.append(token)
@@ -234,12 +241,14 @@ extension WebView {
             bundleReady = true
             applyTheme()
             flush()
-            attachFileWatcherIfPossible()
+            #if os(macOS)
+            pinSRGBColorSpace()
+            #endif
         }
 
         func flush() {
             guard bundleReady, let webView else { return }
-            let payload = WebPipeline.encodeForJS(liveMarkdown ?? documentMarkdown)
+            let payload = WebPipeline.encodeForJS(documentMarkdown)
             let visible = lastFrontmatterVisible ? "true" : "false"
             webView.evaluateJavaScript(
                 "window.setFrontmatterVisible && window.setFrontmatterVisible(\(visible)); window.renderMarkdown(\(payload))"
@@ -248,14 +257,6 @@ extension WebView {
                     log.error("renderMarkdown failed: \(error.localizedDescription, privacy: .public)")
                 }
             }
-        }
-
-        // MARK: - Live reload
-
-        private func attachFileWatcherIfPossible() {
-            #if os(macOS)
-            tryAttach(retriesLeft: 10)
-            #endif
         }
 
         #if os(macOS)
@@ -270,43 +271,7 @@ extension WebView {
             didPinColorSpace = true
         }
 
-        private func tryAttach(retriesLeft: Int) {
-            guard let webView, fileWatcher == nil else { return }
-            pinSRGBColorSpace()
-            if let url = webView.window?.representedURL {
-                log.info("attach: representedURL = \(url.lastPathComponent, privacy: .public)")
-                fileWatcher = FileWatcher(url: url) { [weak self] in
-                    self?.reloadFromDisk()
-                }
-                return
-            }
-            guard retriesLeft > 0 else {
-                log.error("attach: representedURL still nil after retries — live reload disabled for this window")
-                return
-            }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
-                self?.tryAttach(retriesLeft: retriesLeft - 1)
-            }
-        }
         #endif
-
-        private func reloadFromDisk() {
-            #if os(macOS)
-            guard let url = fileWatcher?.url ?? webView?.window?.representedURL else {
-                liveMarkdown = nil
-                flush()
-                return
-            }
-            do {
-                let text = try String(contentsOf: url, encoding: .utf8)
-                liveMarkdown = text
-                log.info("reload OK (\(text.count) chars) for \(url.lastPathComponent, privacy: .public)")
-                flush()
-            } catch {
-                log.error("reload failed for \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
-            }
-            #endif
-        }
 
         // MARK: - Print
 
@@ -395,18 +360,6 @@ extension WebView {
             #endif
         }
 
-        // MARK: - Frontmatter
-
-        private func applyFrontmatterVisibility(_ visible: Bool) {
-            lastFrontmatterVisible = visible
-            guard bundleReady, let webView else { return }
-            webView.evaluateJavaScript("window.setFrontmatterVisible && window.setFrontmatterVisible(\(visible ? "true" : "false"))") { _, error in
-                if let error {
-                    log.error("setFrontmatterVisible failed: \(error.localizedDescription, privacy: .public)")
-                }
-            }
-        }
-
         // MARK: - External links
 
         func webView(
@@ -430,7 +383,7 @@ extension WebView {
 
         deinit {
             for token in observers {
-                NotificationCenter.default.removeObserver(token)
+                commands.removeObserver(token)
             }
         }
     }

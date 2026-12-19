@@ -19,22 +19,9 @@ struct OutlineHeading: Identifiable {
 enum MarkdownOutline {
     // MARK: - Frontmatter
 
-    /// Same pattern as `extractFrontmatter` in `web/render.js`. Built *without*
-    /// `.anchorsMatchLines` so `^` stays start-of-string — a `---` thematic break in
-    /// the middle of a document must never be mistaken for a frontmatter fence.
-    private static let frontmatterRegex = try? NSRegularExpression(
-        pattern: #"^---\s*\r?\n([\s\S]*?)\r?\n---\s*(?:\r?\n|$)"#,
-        options: []
-    )
-
-    /// Drops a leading YAML frontmatter block, if any. Shared by the heading parser
-    /// and the stats bar so both agree on what "the document body" is.
     static func stripFrontmatter(_ text: String) -> String {
-        guard let regex = frontmatterRegex else { return text }
-        let ns = text as NSString
-        let full = NSRange(location: 0, length: ns.length)
-        guard let match = regex.firstMatch(in: text, options: [], range: full) else { return text }
-        return ns.substring(from: match.range.upperBound)
+        guard let range = WebPipeline.frontmatterRange(text) else { return text }
+        return (text as NSString).substring(from: range.upperBound)
     }
 
     // MARK: - Headings

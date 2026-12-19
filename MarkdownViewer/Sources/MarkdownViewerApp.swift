@@ -29,41 +29,10 @@ struct MarkdownViewerApp: App {
 
     var body: some Scene {
         DocumentGroup(newDocument: MarkdownDocument()) { file in
-            ContentView(document: file.$document)
+            ContentView(document: file.$document, fileURL: file.fileURL)
         }
         .commands {
-            CommandGroup(after: .toolbar) {
-                Button("Reload from Disk") { post(.reloadActiveDocument) }
-                    .keyboardShortcut("r", modifiers: .command)
-                Divider()
-                Button("Toggle View Mode") { post(.toggleViewMode) }
-                    .keyboardShortcut("/", modifiers: .command)
-                Divider()
-                Button("Zoom In") { post(.zoomIn) }
-                    .keyboardShortcut("+", modifiers: .command)
-                Button("Zoom Out") { post(.zoomOut) }
-                    .keyboardShortcut("-", modifiers: .command)
-                Button("Actual Size") { post(.zoomReset) }
-                    .keyboardShortcut("0", modifiers: .command)
-                Divider()
-                Button("Toggle Current-Line Highlight") { post(.toggleCurrentLineHighlight) }
-            }
-
-            CommandGroup(replacing: .printItem) {
-                Button("Print…") { post(.printActiveDocument) }
-                    .keyboardShortcut("p", modifiers: .command)
-                Button("Export as PDF…") { post(.exportPDFActiveDocument) }
-            }
-
-            CommandGroup(replacing: .textEditing) {
-                Button("Find…") { post(.toggleFindBar) }
-                    .keyboardShortcut("f", modifiers: .command)
-                Button("Find Next") { post(.findNext) }
-                    .keyboardShortcut("g", modifiers: .command)
-                Button("Find Previous") { post(.findPrevious) }
-                    .keyboardShortcut("g", modifiers: [.command, .shift])
-            }
-
+            DocumentCommands()
             #if os(macOS)
             // Le "Save As…" natif de DocumentGroup existe déjà, mais reste caché derrière
             // ⌥ (alternate de "Duplicate"). On ajoute un item toujours visible qui envoie
@@ -106,8 +75,61 @@ struct MarkdownViewerApp: App {
         #endif
     }
 
+}
+
+private struct CommandCenterKey: FocusedValueKey {
+    typealias Value = NotificationCenter
+}
+
+extension FocusedValues {
+    var documentCommands: NotificationCenter? {
+        get { self[CommandCenterKey.self] }
+        set { self[CommandCenterKey.self] = newValue }
+    }
+}
+
+private struct DocumentCommands: Commands {
+    @FocusedValue(\.documentCommands) private var center
+
+    var body: some Commands {
+        CommandGroup(after: .toolbar) {
+            #if os(macOS)
+            Button("Reload from Disk") { post(.reloadActiveDocument) }
+                .keyboardShortcut("r", modifiers: .command)
+            #endif
+            Divider()
+            Button("Toggle View Mode") { post(.toggleViewMode) }
+                .keyboardShortcut("/", modifiers: .command)
+            Divider()
+            Button("Zoom In") { post(.zoomIn) }
+                .keyboardShortcut("+", modifiers: .command)
+            Button("Zoom Out") { post(.zoomOut) }
+                .keyboardShortcut("-", modifiers: .command)
+            Button("Actual Size") { post(.zoomReset) }
+                .keyboardShortcut("0", modifiers: .command)
+            Divider()
+            Button("Toggle Current-Line Highlight") { post(.toggleCurrentLineHighlight) }
+        }
+
+        CommandGroup(replacing: .printItem) {
+            Button("Print…") { post(.printActiveDocument) }
+                .keyboardShortcut("p", modifiers: .command)
+            Button("Export as PDF…") { post(.exportPDFActiveDocument) }
+        }
+
+        CommandGroup(replacing: .textEditing) {
+            Button("Find…") { post(.toggleFindBar) }
+                .keyboardShortcut("f", modifiers: .command)
+            Button("Find Next") { post(.findNext) }
+                .keyboardShortcut("g", modifiers: .command)
+            Button("Find Previous") { post(.findPrevious) }
+                .keyboardShortcut("g", modifiers: [.command, .shift])
+        }
+
+    }
+
     private func post(_ name: Notification.Name) {
-        NotificationCenter.default.post(name: name, object: nil)
+        center?.post(name: name, object: nil)
     }
 }
 
@@ -190,6 +212,7 @@ private struct WhatsNewMenuButton: View {
 #endif
 
 extension Notification.Name {
+    static let diskChanged = Notification.Name("MarkdownViewer.diskChanged")
     static let reloadActiveDocument = Notification.Name("MarkdownViewer.reloadActiveDocument")
     static let printActiveDocument = Notification.Name("MarkdownViewer.printActiveDocument")
     static let toggleFindBar = Notification.Name("MarkdownViewer.toggleFindBar")
@@ -197,7 +220,6 @@ extension Notification.Name {
     static let findNext = Notification.Name("MarkdownViewer.findNext")
     static let findPrevious = Notification.Name("MarkdownViewer.findPrevious")
     static let toggleViewMode = Notification.Name("MarkdownViewer.toggleViewMode")
-    static let setFrontmatterVisibility = Notification.Name("MarkdownViewer.setFrontmatterVisibility")
     static let zoomIn = Notification.Name("MarkdownViewer.zoomIn")
     static let zoomOut = Notification.Name("MarkdownViewer.zoomOut")
     static let zoomReset = Notification.Name("MarkdownViewer.zoomReset")

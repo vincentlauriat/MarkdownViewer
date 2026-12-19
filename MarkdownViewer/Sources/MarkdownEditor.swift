@@ -106,7 +106,12 @@ struct MarkdownEditor: NSViewRepresentable {
         if textView.string != text {
             let selectedRanges = textView.selectedRanges
             textView.string = text
-            textView.selectedRanges = selectedRanges
+            let length = text.utf16.count
+            textView.selectedRanges = selectedRanges.map {
+                let range = $0.rangeValue
+                let start = min(range.location, length)
+                return NSValue(range: NSRange(location: start, length: min(range.length, length - start)))
+            }
             Highlighter.apply(to: textView.textStorage, baseFont: MarkdownEditor.baseFont)
             context.coordinator.ruler?.needsDisplay = true
         }

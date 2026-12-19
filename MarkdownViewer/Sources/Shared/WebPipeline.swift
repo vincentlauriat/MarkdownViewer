@@ -18,15 +18,17 @@ enum WebPipeline {
         return result
     }
 
-    /// True when the document starts with a closed YAML frontmatter block:
-    /// `---` on the very first line, closed by another `---` line.
+    // Keep delimiters aligned with extractFrontmatter in render.js.
+    private static let yaml = try? NSRegularExpression(
+        pattern: #"^[ \t]*---[ \t]*\r?\n(?:([\s\S]*?)\r?\n)??[ \t]*---[ \t]*(?:\r?\n|$)"#
+    )
+
+    static func frontmatterRange(_ text: String) -> NSRange? {
+        yaml?.firstMatch(in: text, range: NSRange(location: 0, length: text.utf16.count))?.range
+    }
+
     static func hasFrontmatter(_ text: String) -> Bool {
-        let lines = text.components(separatedBy: "\n")
-        guard lines.first?.trimmingCharacters(in: .whitespaces) == "---" else { return false }
-        for line in lines.dropFirst() where line.trimmingCharacters(in: .whitespaces) == "---" {
-            return true
-        }
-        return false
+        frontmatterRange(text) != nil
     }
 
     #if os(macOS)
