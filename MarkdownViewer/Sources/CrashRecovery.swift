@@ -155,6 +155,7 @@ final class CrashRecovery {
 
     private func refreshMarker(excluding closing: NSWindow? = nil) {
         let open = NSApp.windows.filter { $0 !== closing }.compactMap(\.representedURL)
+        awaiting.removeAll { open.contains($0) }
         writeMarker(documents: Self.markerDocuments(open: open, awaiting: awaiting))
     }
 
@@ -227,8 +228,7 @@ final class CrashRecovery {
     private func reopen(_ documents: [URL]) {
         // Let the DocumentGroup scene finish launching before the open events
         // arrive, and skip anything macOS state restoration already reopened.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
-            self?.awaiting = []
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
             let alreadyOpen = Set(NSApp.windows.compactMap(\.representedURL))
             let missing = documents.filter { !alreadyOpen.contains($0) }
             guard !missing.isEmpty else { return }
@@ -238,6 +238,11 @@ final class CrashRecovery {
                 configuration: NSWorkspace.OpenConfiguration(),
                 completionHandler: nil
             )
+        }
+        // Each window takes over its own entry. Forget files that never opened.
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.healthySessionSeconds) { [weak self] in
+            self?.awaiting = []
+            self?.refreshMarker()
         }
     }
 }

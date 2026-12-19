@@ -33,9 +33,18 @@ final class FileWatcher {
     private func start() {
         stop()
         let file = open(url.path, O_EVTONLY)
-        // While a file is missing, observe its directory only until it returns.
+        // While a file is missing, observe the closest existing folder until it returns.
         let waiting = file < 0 && errno == ENOENT
-        let fd = waiting ? open(url.deletingLastPathComponent().path, O_EVTONLY) : file
+        var fd = file
+        var missing = url
+        while waiting && fd < 0 && missing.pathComponents.count > 1 {
+            let folder = missing.deletingLastPathComponent()
+            fd = open(folder.path, O_EVTONLY)
+            if fd < 0 {
+                guard errno == ENOENT else { break }
+                missing = folder
+            }
+        }
         guard fd >= 0 else {
             log.error("Cannot monitor document (errno \(errno))")
             return
@@ -50,19 +59,26 @@ final class FileWatcher {
             guard let self else { return }
             guard let event = self.source?.data else { return }
             if waiting {
-                guard FileManager.default.fileExists(atPath: self.url.path) else { return }
-                self.handle(event: .rename)
+                if FileManager.default.fileExists(atPath: self.url.path) {
+                    self.handle(event: .rename)
+                } else {
+                    // The folder itself may have moved, vanished or been recreated.
+                    self.start()
+                }
             } else {
                 self.handle(event: event)
             }
         }
-        source.setCancelHandler {
+        source.setCancelHandler { [fd] in
             close(fd)
         }
         self.source = source
         source.resume()
         if waiting && FileManager.default.fileExists(atPath: url.path) {
             handle(event: .rename)
+        } else if waiting && missing != url && FileManager.default.fileExists(atPath: missing.path) {
+            // A parent folder came back before the source was active.
+            start()
         }
     }
 

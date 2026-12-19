@@ -418,8 +418,10 @@ struct ContentView: View {
             guard let modified = try? FileManager.default
                 .attributesOfItem(atPath: url.path)[.modificationDate] as? Date else { return }
             // NSDocument records the date of its own saves. Text typed since then
-            // is newer than the file, not in conflict with it.
-            if native.isDocumentEdited && modified == native.fileModificationDate { return }
+            // is newer than the file, not in conflict with it. A whole-second date may
+            // come from a volume too coarse to tell two writes apart: compare bytes.
+            if conflict == nil, native.isDocumentEdited, modified == native.fileModificationDate,
+               modified.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1) != 0 { return }
         }
         do {
             let disk = try MarkdownDocument(data: Data(contentsOf: url))

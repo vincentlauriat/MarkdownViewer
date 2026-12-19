@@ -75,6 +75,33 @@ final class FileWatcherTests: XCTestCase {
         await fulfillment(of: [restored], timeout: 3)
     }
 
+    func testFolderRemovalAndRecreation() async throws {
+        // Remove the folder before the rebind, then while waiting on it.
+        for delay in [UInt64(0), 400_000_000] {
+            let folder = tempDir.appendingPathComponent("a/b", isDirectory: true)
+            let url = folder.appendingPathComponent("doc.md")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try "one".write(to: url, atomically: true, encoding: .utf8)
+            var seen: [String] = []
+            let watcher = FileWatcher(url: url) {
+                if let text = try? String(contentsOf: url, encoding: .utf8) { seen.append(text) }
+            }
+            defer { watcher.stop() }
+            try FileManager.default.removeItem(at: url)
+            try await Task.sleep(nanoseconds: delay)
+            try FileManager.default.removeItem(at: tempDir.appendingPathComponent("a"))
+            try await Task.sleep(nanoseconds: 400_000_000)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try await Task.sleep(nanoseconds: 200_000_000)
+            for text in ["two", "three"] {
+                try text.write(to: url, atomically: true, encoding: .utf8)
+                for _ in 0..<60 where seen.last != text { try await Task.sleep(nanoseconds: 50_000_000) }
+                XCTAssertEqual(seen.last, text, "delay \(delay)")
+            }
+            try FileManager.default.removeItem(at: tempDir.appendingPathComponent("a"))
+        }
+    }
+
     func testStopPreventsFurtherCallbacks() async throws {
         var callbackCount = 0
         let watcher = FileWatcher(url: fileURL) { callbackCount += 1 }

@@ -11,6 +11,7 @@ final class DocumentIntegrityTests: XCTestCase {
     private var url: URL!
     private var document: NSDocument!
     private var editor: NSTextView!
+    private var commands: NotificationCenter!
 
     override func setUp() async throws {
         folder = FileManager.default.temporaryDirectory
@@ -23,9 +24,12 @@ final class DocumentIntegrityTests: XCTestCase {
         try await wait { self.web?.navigationDelegate != nil }
         let coordinator = try XCTUnwrap(web?.navigationDelegate as? MarkdownViewer.WebView.Coordinator)
         try await wait { coordinator.settledGeneration != nil }
-        coordinator.commands.post(name: .toggleViewMode, object: nil)
+        commands = coordinator.commands
+        commands.post(name: .toggleViewMode, object: nil)
         try await wait { self.find(NSTextView.self) { $0.delegate is MarkdownEditor.Coordinator } != nil }
         editor = find(NSTextView.self) { $0.delegate is MarkdownEditor.Coordinator }
+        // Closed windows remove their drafts asynchronously.
+        try await wait { self.drafts == 0 }
     }
 
     override func tearDown() async throws {
@@ -71,6 +75,9 @@ final class DocumentIntegrityTests: XCTestCase {
         XCTAssertTrue(document.isDocumentEdited)
     }
 
+    /// Deliver the watcher's event now instead of racing its debounce.
+    private func reportDiskChange() { commands.post(name: .diskChanged, object: document.fileURL) }
+
     private var drafts: Int {
         (try? FileManager.default.contentsOfDirectory(atPath: DraftStore.current.directory.path).count) ?? 0
     }
@@ -79,6 +86,7 @@ final class DocumentIntegrityTests: XCTestCase {
         try await type(" one")
         try await document.save(to: url, ofType: XCTUnwrap(document.fileType), for: .saveOperation)
         try await type(" two")
+        reportDiskChange()
         try await pause()
         XCTAssertEqual(window?.sheets.count, 0)
         XCTAssertEqual(editor.string, "# Start one two")
@@ -89,6 +97,7 @@ final class DocumentIntegrityTests: XCTestCase {
         try await document.autosave(withImplicitCancellability: false)
         XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), "# Start one")
         try await type(" two")
+        reportDiskChange()
         try await pause()
         XCTAssertEqual(window?.sheets.count, 0)
         XCTAssertEqual(editor.string, "# Start one two")
@@ -110,6 +119,18 @@ final class DocumentIntegrityTests: XCTestCase {
         let a = URL(fileURLWithPath: "/tmp/a.md"), b = URL(fileURLWithPath: "/tmp/b.md")
         XCTAssertEqual(CrashRecovery.markerDocuments(open: [], awaiting: [a, b]), [a, b])
         XCTAssertEqual(CrashRecovery.markerDocuments(open: [b, b], awaiting: [a, b]), [b, a])
+    }
+
+    func testWholeSecondDatesDoNotHideAnExternalWrite() async throws {
+        let date = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        try await type(" mine")
+        try "# Theirs".write(to: url, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: url.path)
+        document.fileModificationDate = date
+        reportDiskChange()
+        try await pause()
+        XCTAssertEqual(window?.sheets.count, 1)
+        XCTAssertEqual(editor.string, "# Start mine")
     }
 
     func testExternalWriteOverEditsIsAConflict() async throws {
@@ -151,7 +172,7 @@ final class DocumentIntegrityTests: XCTestCase {
         try await wait { self.editor.string == "# X" }
         editor.undoManager?.undo()
         try await pause()
-        XCTAssertTrue(["# X", "# Start", "# Start a long edit that will be saved"].contains(editor.string))
+        XCTAssertEqual(editor.string, "# X")
     }
 
     func testSaveAsClearsDraft() async throws {
