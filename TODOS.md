@@ -132,6 +132,8 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [ ] Signaler sans fenêtre modale qu'un fichier ouvert a été supprimé (la fenêtre peut contenir la seule copie)
 - [ ] Reproposer les brouillons au lancement suivant après « Later » puis une fermeture normale ; « Later » sur le premier ne doit pas masquer les autres
 - [ ] Mettre à jour le marqueur de session quand un fichier ouvert est déplacé
+- [ ] FileWatcher : signaler un fichier recréé à l'instant précis de la réinscription ; traiter `ENOTDIR` comme `ENOENT` ; suivre le renommage d'un dossier parent pendant l'attente
+- [ ] Tester l'enregistrement automatique après « Keep My Edits »
 - [ ] Tester les dialogues de reprise par un arrêt forcé réel (`CrashRecovery` est désactivé sous XCTest)
 
 ## Dette technique & qualité (identifiée le 2026-07-02, socle livré le 2026-07-02 — branch `chore/quality-foundation`)
