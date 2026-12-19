@@ -1,5 +1,7 @@
 # TODOS — MarkdownViewer
 
+Consulter le [plan validé de la v0.11 à la v1.0 et les pistes suivantes](ROADMAP.md), dont le volet iPhone Duo en v0.19.
+
 Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 
 ## v1 — MVP Viewer

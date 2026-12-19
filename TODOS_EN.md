@@ -1,5 +1,7 @@
 # TODOS — MarkdownViewer
 
+See the [approved roadmap (French)](ROADMAP.md) for v0.11 through v1.0, including iPhone Duo in v0.19, and longer-term ideas.
+
 Legend: `[ ]` to do · `[~]` in progress · `[x]` done · `[-]` cancelled
 
 ## v1 — Viewer MVP (shipped)

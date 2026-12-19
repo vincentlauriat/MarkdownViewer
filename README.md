@@ -219,6 +219,8 @@ Debug builds are signed ad‑hoc (`CODE_SIGN_IDENTITY=-`), which is enough for l
 
 ## Roadmap
 
+See the [approved roadmap (French)](ROADMAP.md) for v0.11 through v1.0, including adaptive reading and editing on iPhone Duo, and longer-term ideas.
+
 - [x] **Viewer (v0.1)** — file association, rendering, live reload, find, print, M↓ icon
 - [x] **Editor (v0.2)** — Preview / Split / Source toggle, native `Cmd+S`, dirty indicator, undo / redo, syntax-highlighted source
 - [x] **Frontmatter toggle (v0.2.x)** — detect & hide YAML metadata (Obsidian / Tolaria style)
