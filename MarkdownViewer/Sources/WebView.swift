@@ -26,20 +26,19 @@ struct WebView: NSViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(commands: commands) }
 
-    func makeNSView(context: Context) -> WKWebView {
+    func makeNSView(context: Context) -> NSView {
         context.coordinator.themeOverride = theme
-        let webView = configureWebView(context: context)
-        webView.pageZoom = CGFloat(zoom)
-        return webView
+        context.coordinator.zoom = CGFloat(zoom)
+        return context.coordinator.start()
     }
 
-    func updateNSView(_ webView: WKWebView, context: Context) {
+    func updateNSView(_: NSView, context: Context) {
         context.coordinator.update(self)
         if context.coordinator.themeOverride != theme {
             context.coordinator.setThemeOverride(theme)
         }
-        if abs(webView.pageZoom - CGFloat(zoom)) > 0.001 {
-            webView.pageZoom = CGFloat(zoom)
+        if abs(context.coordinator.zoom - CGFloat(zoom)) > 0.001 {
+            context.coordinator.zoom = CGFloat(zoom)
         }
     }
 }
@@ -58,12 +57,12 @@ struct WebView: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(commands: commands) }
 
-    func makeUIView(context: Context) -> WKWebView {
+    func makeUIView(context: Context) -> UIView {
         context.coordinator.themeOverride = theme
-        return configureWebView(context: context)
+        return context.coordinator.start()
     }
 
-    func updateUIView(_ webView: WKWebView, context: Context) {
+    func updateUIView(_: UIView, context: Context) {
         context.coordinator.update(self)
         if context.coordinator.themeOverride != theme {
             context.coordinator.setThemeOverride(theme)
@@ -73,16 +72,16 @@ struct WebView: UIViewRepresentable {
 #endif
 
 extension WebView {
-    fileprivate func configureWebView(context: Context) -> WKWebView {
+    @MainActor fileprivate static func makeWebView(for coordinator: Coordinator) -> WKWebView {
         let config = PreviewPolicy.configuration()
-        config.setURLSchemeHandler(context.coordinator.images, forURLScheme: "mdasset")
+        config.setURLSchemeHandler(coordinator.images, forURLScheme: "mdasset")
         #if os(macOS) && DEBUG
         // Web Inspector (private WebKit KVC switch) — Debug builds only.
         config.preferences.setValue(true, forKey: "developerExtrasEnabled")
         #endif
 
         let webView = WKWebView(frame: .zero, configuration: config)
-        webView.navigationDelegate = context.coordinator
+        webView.navigationDelegate = coordinator
         #if os(macOS)
         // --- Crash workaround (macOS 27.0 beta) ---
         // CoreAnimation aborts during scroll with "Function image_rect_blit_frag_lph
@@ -114,10 +113,6 @@ extension WebView {
         webView.scrollView.backgroundColor = .clear
         #endif
 
-        context.coordinator.webView = webView
-        context.coordinator.observeAppearance()
-        context.coordinator.observeCommands()
-        Self.loadBundle(into: webView)
         return webView
     }
 
@@ -133,7 +128,16 @@ extension WebView {
 extension WebView {
     @MainActor
     final class Coordinator: NSObject, WKNavigationDelegate {
-        weak var webView: WKWebView?
+        private(set) weak var webView: WKWebView?
+        #if os(macOS)
+        private let container = NSView()
+        var zoom: CGFloat = 1 { didSet { webView?.pageZoom = zoom } }
+        #else
+        private let container = UIView()
+        #endif
+        /// How long the page may stay blocked by one render. Shortened by the tests.
+        static var renderLimit: TimeInterval = 15
+        private var watchdog: Task<Void, Never>?
         private(set) var documentMarkdown: String = ""
         let images = PreviewImages()
         private var documentURL: URL?
@@ -158,6 +162,89 @@ extension WebView {
         #if os(macOS)
         private var appearanceObservation: NSKeyValueObservation?
         #endif
+
+        // MARK: - Page
+
+        #if os(macOS)
+        func start() -> NSView {
+            installWebView()
+            observeAppearance()
+            observeCommands()
+            return container
+        }
+        #else
+        func start() -> UIView {
+            installWebView()
+            observeAppearance()
+            observeCommands()
+            return container
+        }
+        #endif
+
+        private func installWebView() {
+            let old = webView
+            let new = WebView.makeWebView(for: self)
+            #if os(macOS)
+            new.pageZoom = zoom
+            let hadFocus = (old?.window?.firstResponder as? NSView)?.isDescendant(of: container) == true
+            new.autoresizingMask = [.width, .height]
+            #else
+            new.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            #endif
+            new.frame = container.bounds
+            bundleReady = false
+            webView = new
+            old?.navigationDelegate = nil
+            old?.removeFromSuperview()
+            container.addSubview(new)
+            #if os(macOS)
+            if hadFocus { container.window?.makeFirstResponder(new) }
+            #endif
+            WebView.loadBundle(into: new)
+        }
+
+        /// A blocked page answers nothing, not even its own timers. Only releasing
+        /// its view stops the process, so use a new view and go straight to plain text.
+        private func watch(_ webView: WKWebView, generation current: Int) {
+            watchdog?.cancel()
+            let state = RenderState()
+            webView.callAsyncJavaScript("await window.renderReady", arguments: [:], in: nil, in: .page) { _ in
+                state.finished = true
+            }
+            watchdog = Task { [weak self, weak webView] in
+                // A page that still answers is only slow: check it a few times, then let it be.
+                for _ in 0..<4 {
+                    try? await Task.sleep(nanoseconds: UInt64(Self.renderLimit * 1_000_000_000))
+                    guard !Task.isCancelled, !state.finished, let page = webView else { return }
+                    #if os(iOS)
+                    // iOS suspends the page in the background.
+                    guard UIApplication.shared.applicationState == .active else { continue }
+                    #endif
+                    state.answered = false
+                    page.evaluateJavaScript("1") { _, _ in state.answered = true }
+                    try? await Task.sleep(nanoseconds: 3_000_000_000)
+                    guard !Task.isCancelled, !state.finished, let self, self.generation == current else { return }
+                    #if os(iOS)
+                    // Back from the background, the page may need a moment to answer.
+                    if !state.answered { try? await Task.sleep(nanoseconds: 3_000_000_000) }
+                    guard !Task.isCancelled, !state.finished, self.generation == current,
+                          UIApplication.shared.applicationState == .active else { continue }
+                    #endif
+                    if !state.answered {
+                        self.replaceBlockedPage()
+                        return
+                    }
+                }
+            }
+        }
+
+        private func replaceBlockedPage() {
+            log.error("Render did not end: replacing the page")
+            // The old page still reports an error once released: make it stale first.
+            generation += 1
+            stops = 2
+            installWebView()
+        }
 
         // MARK: - Theme
 
@@ -253,6 +340,7 @@ extension WebView {
         // MARK: - Render
 
         func webView(_ webView: WKWebView, didFinish _: WKNavigation!) {
+            guard webView === self.webView else { return }
             bundleReady = true
             applyReadingStyle()
             applyTheme()
@@ -265,6 +353,8 @@ extension WebView {
         /// WebKit leaves a blank page when its process crashes or is killed.
         /// Load it again, and drop to plain text if this document keeps stopping it.
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            guard webView === self.webView else { return }
+            watchdog?.cancel()
             bundleReady = false
             pendingRender?.cancel()
             pendingRender = nil
@@ -347,6 +437,7 @@ extension WebView {
                     log.error("renderMarkdown failed: \(error.localizedDescription, privacy: .private)")
                 }
             }
+            watch(webView, generation: current)
         }
 
         #if os(macOS)
@@ -499,9 +590,16 @@ extension WebView {
         }
 
         deinit {
+            watchdog?.cancel()
             for token in observers {
                 commands.removeObserver(token)
             }
         }
     }
+}
+
+@MainActor
+private final class RenderState {
+    var finished = false
+    var answered = false
 }

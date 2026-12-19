@@ -69,4 +69,55 @@ final class PreviewRecoveryTests: XCTestCase {
         ok = await wait(for: web, "document.querySelector('h1')?.textContent === 'Other'")
         XCTAssertTrue(ok, "An edited document gets the full preview again")
     }
+
+    func testBlockedRenderIsReplacedByPlainText() async throws {
+        let limit = MarkdownViewer.WebView.Coordinator.renderLimit
+        MarkdownViewer.WebView.Coordinator.renderLimit = 1
+        defer { MarkdownViewer.WebView.Coordinator.renderLimit = limit }
+        let commands = NotificationCenter()
+        var reports: [Bool] = []
+        let token = commands.addObserver(forName: .previewSimplified, object: nil, queue: nil) {
+            reports.append($0.object as? Bool ?? false)
+        }
+        defer { commands.removeObserver(token) }
+        let host = NSHostingView(rootView: MarkdownViewer.WebView(markdown: "# Title", zoom: 1.5, commands: commands))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 300),
+                              styleMask: .titled, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.close() }
+        host.layoutSubtreeIfNeeded()
+        func find(_ view: NSView) -> WKWebView? {
+            (view as? WKWebView) ?? view.subviews.lazy.compactMap(find).first
+        }
+        weak var blocked: WKWebView?
+        var pid: pid_t = 0
+        do {
+            let web = try XCTUnwrap(find(host))
+            let ok = await wait(for: web, "document.querySelector('h1')?.textContent === 'Title'")
+            XCTAssertTrue(ok)
+            pid = try XCTUnwrap(web.value(forKey: "_webProcessIdentifier") as? pid_t)
+            let armed = await wait(for: web, "window.renderMarkdown = () => { for (;;) {} }; true")
+            XCTAssertTrue(armed)
+            blocked = web
+        }
+        guard pid > 1 else { throw CocoaError(.featureUnsupported) }
+        host.rootView = MarkdownViewer.WebView(markdown: "# Blocks", zoom: 1.5, commands: commands)
+        for _ in 0..<200 where find(host) === blocked || find(host) == nil {
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        let web = try XCTUnwrap(find(host))
+        XCTAssertFalse(web === blocked)
+        var ok = await wait(for: web, "document.querySelector('pre')?.textContent === '# Blocks'")
+        XCTAssertTrue(ok, "The text stays readable")
+        XCTAssertEqual(web.pageZoom, 1.5)
+        XCTAssertEqual(web.frame, host.bounds)
+        for _ in 0..<100 where kill(pid, 0) == 0 { try await Task.sleep(nanoseconds: 50_000_000) }
+        XCTAssertNotEqual(kill(pid, 0), 0, "The blocked process is gone")
+        XCTAssertEqual(reports.last, true, "The answer of the old page does not hide the bar")
+
+        commands.post(name: .retryPreview, object: nil)
+        ok = await wait(for: web, "document.querySelector('h1')?.textContent === 'Blocks'")
+        XCTAssertTrue(ok)
+    }
 }
