@@ -142,6 +142,7 @@ extension WebView {
         private var reading = StoredReading()
         private var pendingRender: Task<Void, Never>?
         private var generation = 0
+        var settledGeneration: Int? { bundleReady && pendingRender == nil ? generation : nil }
         var themeOverride: RenderTheme = .auto
         let commands: NotificationCenter
 
@@ -387,6 +388,7 @@ extension WebView {
 
         private func scrollToHeading(index: Int) {
             guard let webView, isActiveWebView() else { return }
+            flushPending()
             webView.evaluateJavaScript("window.scrollToHeadingIndex && window.scrollToHeadingIndex(\(index))") { _, error in
                 if let error {
                     log.error("scrollToHeadingIndex failed: \(error.localizedDescription, privacy: .private)")

@@ -8,7 +8,7 @@ enum PreviewPDF {
     static func write(_ web: WKWebView, to url: URL) async throws {
         let coordinator = web.navigationDelegate as? WebView.Coordinator
         coordinator?.flushPending()
-        let initialText = coordinator?.documentMarkdown
+        guard let generation = coordinator?.settledGeneration else { throw CocoaError(.fileWriteUnknown) }
         try await web.waitForPreview(includingImages: true)
         let paper = NSPrintInfo.shared.paperSize
         let width = web.bounds.width
@@ -67,7 +67,7 @@ enum PreviewPDF {
             config.rect = rect
             let slice = try await web.pdf(configuration: config)
             guard web.bounds.width == width, web.pageZoom == zoom,
-                  initialText == (web.navigationDelegate as? WebView.Coordinator)?.documentMarkdown,
+                  web.navigationDelegate === coordinator, coordinator?.settledGeneration == generation,
                   let provider = CGDataProvider(data: slice as CFData),
                   let page = CGPDFDocument(provider)?.page(at: 1) else {
                 throw CocoaError(.fileWriteUnknown)

@@ -104,7 +104,7 @@ struct MarkdownEditor: NSViewRepresentable {
         {
             ruler.highlightCurrentLine = highlightCurrentLine
         }
-        if textView.string != text {
+        if !textView.string.utf8.elementsEqual(text.utf8) {
             let selectedRanges = textView.selectedRanges
             textView.string = text
             let length = text.utf16.count
@@ -166,7 +166,8 @@ struct MarkdownEditor: UIViewRepresentable {
     }
 
     func updateUIView(_ textView: UITextView, context: Context) {
-        if textView.text != text {
+        context.coordinator.updateBinding($text)
+        if !(textView.text ?? "").utf8.elementsEqual(text.utf8) {
             let range = textView.selectedRange
             textView.text = text
             textView.selectedRange = range
@@ -183,6 +184,8 @@ struct MarkdownEditor: UIViewRepresentable {
         @Binding var text: String
 
         init(text: Binding<String>) { self._text = text }
+
+        func updateBinding(_ binding: Binding<String>) { _text = binding }
 
         func textViewDidChange(_ textView: UITextView) {
             text = textView.text

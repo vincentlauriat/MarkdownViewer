@@ -39,7 +39,10 @@ struct ContentView: View {
     private static let zoomMin: Double = 0.5
     private static let zoomMax: Double = 3.0
 
-    @State private var analysis: DocumentAnalysis?
+    @State private var analyzed: (revision: UUID, result: DocumentAnalysis)?
+    private var analysis: DocumentAnalysis? {
+        analyzed?.revision == document.revision ? analyzed?.result : nil
+    }
     private var hasFrontmatter: Bool { analysis?.hasFrontmatter ?? false }
     private var outlineHeadings: [OutlineHeading] { analysis?.headings ?? [] }
 
@@ -120,11 +123,12 @@ struct ContentView: View {
             .frame(width: 520, height: 570)
             #endif
         }
-        .task(id: document.text) { [source = document.text] in
-            if analysis != nil { try? await Task.sleep(nanoseconds: 160_000_000) }
+        .task(id: document.revision) { [source = document.text, revision = document.revision] in
+            if analyzed != nil { try? await Task.sleep(nanoseconds: 160_000_000) }
             guard !Task.isCancelled, let result = try? await DocumentAnalysis.analyze(source),
                   !Task.isCancelled else { return }
-            analysis = result
+            guard document.revision == revision else { return }
+            analyzed = (revision, result)
         }
     }
 
@@ -271,6 +275,8 @@ struct ContentView: View {
             Label("\(minutes) min read", systemImage: "clock")
             Spacer()
         }
+        .opacity(analysis == nil ? 0 : 1)
+        .accessibilityHidden(analysis == nil)
         .font(.caption)
         .foregroundStyle(.secondary)
         .padding(.horizontal, 16)
@@ -306,7 +312,7 @@ struct ContentView: View {
             .pickerStyle(.segmented)
             .frame(width: CGFloat(availableModes.count) * 50)
         }
-        if !outlineHeadings.isEmpty {
+        if analyzed?.result.headings.isEmpty == false {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     ForEach(outlineHeadings) { heading in
@@ -320,7 +326,7 @@ struct ContentView: View {
                 .help("Document outline")
                 // No WebView exists in the Code hierarchy — the notification would
                 // land nowhere.
-                .disabled(effectiveMode == .code)
+                .disabled(effectiveMode == .code || analysis == nil)
             }
         }
         ToolbarItem(placement: .primaryAction) {

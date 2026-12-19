@@ -190,5 +190,19 @@ extension FileWatcherTests {
         let result = try XCTUnwrap(longer.string)
         XCTAssertTrue(result.contains("Longer document"))
         XCTAssertTrue(result.contains("End marker"))
+
+        // A PDF capture must reject a new render even after undo restores the same bytes.
+        let renderer = try XCTUnwrap(updatedView.navigationDelegate as? MarkdownViewer.WebView.Coordinator)
+        let original = renderer.documentMarkdown
+        // Stabilize file URL and image policy before testing a text-only edit.
+        renderer.update(.init(markdown: original, fileURL: copy))
+        renderer.flushPending()
+        let first = try XCTUnwrap(renderer.settledGeneration)
+        renderer.update(.init(markdown: "# Temporary", fileURL: copy))
+        XCTAssertNil(renderer.settledGeneration)
+        renderer.flushPending()
+        renderer.update(.init(markdown: original, fileURL: copy))
+        renderer.flushPending()
+        XCTAssertNotEqual(try XCTUnwrap(renderer.settledGeneration), first)
     }
 }

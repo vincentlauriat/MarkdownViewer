@@ -3,6 +3,18 @@ import XCTest
 @testable import MarkdownViewer
 
 final class PreviewPolicyTests: XCTestCase {
+    func testRevisionTracksCanonicalUnicodeEdits() async throws {
+        let original = MarkdownDocument(text: "# Café")
+        var edited = original
+        XCTAssertEqual(edited.revision, original.revision)
+        edited.text = "# Cafe\u{301}"
+        XCTAssertEqual(edited.text, original.text)
+        XCTAssertNotEqual(edited.revision, original.revision)
+        let result = try await DocumentAnalysis.analyze(edited.text)
+        XCTAssertEqual(result.words, 2)
+        XCTAssertTrue(try XCTUnwrap(result.headings.first).title.utf8.elementsEqual("Cafe\u{301}".utf8))
+    }
+
     func testReadingSettingsValidatePersistedValues() {
         var settings = StoredReading()
         settings.value.fontSize = 21

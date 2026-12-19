@@ -6,7 +6,12 @@ extension UTType {
 }
 
 struct MarkdownDocument: FileDocument {
-    var text: String
+    // String equality folds canonically equivalent Unicode spellings.
+    // Keep distinct edits identifiable across asynchronous analysis and undo.
+    private(set) var revision = UUID()
+    var text: String {
+        didSet { revision = UUID() }
+    }
     private var hasBOM = false
     private var usesCRLF = false
     private static let bom = Data([0xef, 0xbb, 0xbf])

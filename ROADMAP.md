@@ -8,7 +8,7 @@ Fonctionner hors ligne, sans compte obligatoire ni télémétrie par défaut. Ga
 
 ## Pilotage
 
-**Dernière vérification locale du 19 décembre 2026** — 45 tests macOS réussis, un scénario iOS exécuté avec succès sur simulateur et sur iPhone Duo physique, 31 ressources web vérifiées après téléchargement. Le scénario iOS redimensionne une vue hébergée. La manipulation de la charnière et la recette manuelle du navigateur de fichiers restent ouvertes.
+**Dernière vérification locale du 19 décembre 2026** — 46 tests macOS réussis et scénario iOS réussi sur simulateur. Le précédent lot a aussi été testé sur iPhone Duo physique, 31 ressources web vérifiées après téléchargement. Le scénario iOS redimensionne une vue hébergée. La manipulation de la charnière et la recette manuelle du navigateur de fichiers restent ouvertes.
 
 Cocher chaque lot après vérification et ajouter la référence du test, de la PR ou de la livraison. Scinder un lot si une partie seulement est terminée. Les critères et budgets sont des objectifs à vérifier. Les charges initiales sont indicatives, hors imprévus, et doivent être réestimées après le prototype Duo et les premières mesures.
 
@@ -40,7 +40,8 @@ Total initial de 44 à 71 jours, hors surcoût Duo. Les trois premiers sprints s
 - [x] Mesurer la partie Swift sur quatre tailles dans [Benchmarks](Benchmarks/README.md). Médianes de 1,10 ms, 10,32 ms, 119,84 ms et 584,25 ms pour 10 Ko, 100 Ko, 1 Mo et 5 Mo. Le temps d’ouverture et le rendu WebKit restent à mesurer.
 - [ ] Terminer la recette interactive du conflit, de la restauration après arrêt forcé, de l’impression système et des exports incluant diagrammes et images. Vérifier les déplacements et renommages externes.
 
-- [ ] Unifier le texte dans la session du document. Remplacer la priorité permanente de liveMarkdown sur documentMarkdown dans WebView. Aligner source, aperçu, plan, statistiques et export sur la même révision.
+- [x] Identifier les révisions du document, écarter les analyses périmées, synchroniser les accents Unicode et contrôler la génération du rendu entre les pages PDF. Voir testRevisionTracksCanonicalUnicodeEdits et testExternalSaveUpdatesOnlyItsDocumentWindow.
+- [ ] Vérifier en interaction la navigation et l’export pendant une saisie rapide et une annulation.
 - [ ] Distinguer modifications locales, sauvegardes internes et écritures externes. En cas de conflit, proposer de conserver la version locale, recharger avec confirmation ou comparer. Livrer la comparaison détaillée en seconde itération si nécessaire.
 - [ ] Gérer renommage, remplacement atomique, déplacement et suppression. Réattacher FileWatcher après Enregistrer sous. Préserver LF, CRLF et BOM UTF-8. Harmoniser le YAML entre WebPipeline, MarkdownOutline et render.js. Expliquer les erreurs de lecture et d’écriture.
 - [ ] Cibler la fenêtre active via FocusedValues pour le mode, la recherche, le zoom, le frontmatter, le rechargement, l’impression et l’export.
