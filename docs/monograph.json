@@ -201,6 +201,30 @@
     },
     {
       "h": {
+        "en": "Safe editing",
+        "fr": "Édition protégée",
+        "zh": "安全編輯"
+      },
+      "p": {
+        "en": "Compare both versions when a file changes under your edits, recover local drafts after an interruption, and get a warning when the open file was deleted or moved to the Trash.",
+        "fr": "Comparez les deux versions quand un fichier change pendant vos modifications, récupérez les brouillons locaux après une interruption et soyez averti si le fichier ouvert a été supprimé ou mis à la corbeille.",
+        "zh": "檔案在你編輯時被外部修改，可並排比較兩個版本；中斷後可復原本機草稿；開啟中的檔案若被刪除或移到垃圾桶，會顯示提醒。"
+      }
+    },
+    {
+      "h": {
+        "en": "Private, comfortable reading",
+        "fr": "Lecture privée et confortable",
+        "zh": "私密而舒適的閱讀"
+      },
+      "p": {
+        "en": "Remote images stay blocked until you allow them. Pick the typeface, text size, page width and line spacing, or hide everything else with focus mode.",
+        "fr": "Les images distantes restent bloquées tant que vous ne les autorisez pas. Choisissez la police, la taille du texte, la largeur de page et l'interligne, ou masquez le reste avec le mode concentration.",
+        "zh": "遠端圖片在你允許之前一律封鎖。可自訂字體、字級、頁面寬度與行距，或以專注模式隱藏其他介面。"
+      }
+    },
+    {
+      "h": {
         "en": "One-click updates",
         "fr": "Mises à jour en un clic",
         "zh": "一鍵更新"
@@ -246,7 +270,7 @@
               }
             },
             {
-              "h": "~1.6k",
+              "h": "~3.5k",
               "p": {
                 "en": "Lines of Swift",
                 "fr": "Lignes de Swift",

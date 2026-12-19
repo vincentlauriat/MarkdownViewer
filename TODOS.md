@@ -134,9 +134,9 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] Mettre à jour le marqueur de session quand un fichier ouvert est déplacé
 - [x] FileWatcher : `ENOTDIR` traité comme `ENOENT` ; renommage d'un dossier parent pendant l'attente ; tout retour du fichier est signalé (la course à la réinscription n'a pas été reproduite en 30 essais)
 - [x] Tester l'enregistrement automatique après « Keep My Edits » : macOS refuse d'écraser le disque
-- [ ] Après « Keep My Edits », macOS affiche sa propre feuille « Save Anyway / Revert » à l'enregistrement automatique suivant : décider si on la garde
+- [x] Après « Keep My Edits », macOS affiche sa propre feuille « Save Anyway / Revert » à l'enregistrement automatique suivant : conservée (décision du 2026-12-19)
 - [x] Arrêt forcé réel sur une instance isolée : marqueur, dossier personnel temporaire et proposition du brouillon vérifiés
-- [ ] Vérifier à la main la réouverture des documents (« Open Selected ») et « Save a Copy… » après un arrêt forcé
+- [x] Vérifier à la main la réouverture des documents (« Open Selected ») et « Save a Copy… » après un arrêt forcé
 - [ ] La barre de recherche recouvre les boutons des bandeaux (images distantes, fichier supprimé)
 - [ ] FileWatcher : un lien symbolique parent redirigé pendant l'attente n'est pas détecté
 - [ ] FileWatcher : le retour d'un fichier dans un dossier illisible n'est pas détecté (limite système ; ⌘R actualise)

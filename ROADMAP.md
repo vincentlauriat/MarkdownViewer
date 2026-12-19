@@ -30,6 +30,8 @@ Total initial de 44 à 71 jours, hors surcoût Duo. Les trois premiers sprints s
 
 ## 0.11 — Fiabilité des documents
 
+**Livrée le 19 décembre 2026 (v0.11.0)**, avec les premiers lots de 0.12, 0.13, 0.14 et 0.19. Les cases ouvertes passent aux versions suivantes.
+
 **Deuxième lot, 19 décembre 2026** — 37 tests macOS réussis. Les cases ci-dessous portent sur les lots complets.
 
 - [x] Vérifier la reprise de saisie en Split après écriture externe sur une fenêtre parmi cinq, sans changement des quatre autres aperçus. Voir [testExternalSaveUpdatesOnlyItsDocumentWindow](MarkdownViewerTests/FileWatcherTests.swift).
@@ -38,7 +40,7 @@ Total initial de 44 à 71 jours, hors surcoût Duo. Les trois premiers sprints s
 - [x] Comparer les sources côte à côte et invalider la confirmation si la version locale, le chemin ou le contenu sur disque change. Tester les instantanés, l’annulation des écritures en attente et la restauration dans une copie sans écrasement. Voir [DraftRecoveryTests](MarkdownViewerTests/DraftRecoveryTests.swift).
 - [x] Vérifier Enregistrer sous, le suivi du nouveau chemin, les exports PDF d’une et de plusieurs pages et le texte extrait dans [FileWatcherTests](MarkdownViewerTests/FileWatcherTests.swift). Le chemin d’export direct évite la pagination sans fin observée avec NSPrintOperation en fenêtre arrière.
 - [x] Mesurer la partie Swift sur quatre tailles dans [Benchmarks](Benchmarks/README.md). Médianes de 1,10 ms, 10,32 ms, 119,84 ms et 584,25 ms pour 10 Ko, 100 Ko, 1 Mo et 5 Mo. Le temps d’ouverture et le rendu WebKit restent à mesurer.
-- [ ] Terminer la recette interactive du conflit, de la restauration après arrêt forcé, de l’impression système et des exports incluant diagrammes et images. Vérifier les déplacements et renommages externes.
+- [x] Terminer la recette interactive du conflit, de la restauration après arrêt forcé, de l’impression système et des exports incluant diagrammes et images (validée le 19 décembre 2026). Vérifier les déplacements et renommages externes. Voir [DocumentIntegrityTests](MarkdownViewerTests/DocumentIntegrityTests.swift).
 
 - [x] Identifier les révisions du document, écarter les analyses périmées, synchroniser les accents Unicode et contrôler la génération du rendu entre les pages PDF. Voir testRevisionTracksCanonicalUnicodeEdits et testExternalSaveUpdatesOnlyItsDocumentWindow.
 - [ ] Vérifier en interaction la navigation et l’export pendant une saisie rapide et une annulation.

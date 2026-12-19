@@ -53,6 +53,10 @@ It is a true native macOS document app — multi‑window, multi‑file, dark‑
 | 📖 **In-app Help & What's New** | Help (`⌘?`) and *What's New…* fetch the live README and release notes from GitHub and render them through the same Markdown pipeline as documents |
 | 🔒 **Safe by default** | `markdown-it` HTML disabled, DOMPurify on top, all rendering offline (`file://`) |
 | 🛟 **Crash recovery** | After an interruption, choose which documents to reopen and save local drafts as separate copies |
+| ⚖️ **Conflict comparison** | When a file changes on disk while you have unsaved edits, compare both versions side by side before choosing |
+| 🗑️ **Deleted file warning** | A bar warns when the open file was deleted or moved to the Trash, and offers *Save As…* |
+| 📖 **Reading settings** | Typeface, text size, page width, line spacing, code wrapping and a focus mode |
+| 🛡️ **Private previews** | Remote images are blocked until you allow them, for one window or always. Quick Look stays offline |
 
 ## Install
 
@@ -176,21 +180,29 @@ MarkdownViewer/
 │   │   ├── LineNumberRulerView.swift   # NSRulerView gutter + current-line highlight (macOS)
 │   │   ├── FindBar.swift               # SwiftUI floating find bar
 │   │   ├── FileWatcher.swift           # DispatchSource-based live reload (macOS)
+│   │   ├── DiskStatus.swift            # Deleted / trashed file bar (macOS)
+│   │   ├── DocumentConflict.swift      # Side-by-side conflict comparison (macOS)
+│   │   ├── DraftRecovery.swift         # Local drafts, one locked folder per session (macOS)
+│   │   ├── CrashRecovery.swift         # Session marker + relaunch watchdog (macOS)
+│   │   ├── PreviewPDF.swift            # Direct PDF export (macOS)
+│   │   ├── PreviewImages.swift         # Local and consented remote images
+│   │   ├── ReadingPreferences.swift    # Reading and privacy settings
 │   │   ├── HelpWindows.swift           # In-app Help / What's New / About windows (macOS)
-│   │   └── Shared/WebPipeline.swift    # Helpers shared with the Quick Look extension
+│   │   └── Shared/                     # WebPipeline + PreviewPolicy, shared with Quick Look
 │   └── Resources/
 │       ├── web/                        # index.html + render.js + vendor/
 │       └── Assets.xcassets/            # AppIcon (macOS .icns + iOS marketing 1024)
 ├── MarkdownViewerQL/
 │   ├── Sources/PreviewViewController.swift   # Quick Look extension (same web pipeline)
 │   └── MarkdownViewerQL.entitlements         # Sandbox + read-only file access
-├── MarkdownViewerTests/                # Unit tests (WebPipeline, Highlighter, FileWatcher)
+├── MarkdownViewerTests/                # Unit tests and real document window tests
 ├── .github/workflows/ci.yml            # CI: build + tests (macOS), build (iOS Simulator)
 ├── Scripts/
 │   ├── fetch-vendor.sh                 # Downloads pinned JS/CSS from jsDelivr
 │   ├── build.sh                        # End-to-end: fetch → xcodegen → xcodebuild
 │   ├── make-icon.swift                 # Generates the AppIcon PNGs from a single Swift draw
 │   ├── make-dmg-background.swift       # Generates the DMG installer background image
+│   ├── dmg-settings.py                 # DMG layout, built with a hash-pinned dmgbuild
 │   └── release.sh                      # Release pipeline: Developer ID signing → notarization
 │                                       # → stapling → DMG layout → Sparkle EdDSA → appcast.xml
 ├── release/                            # DMGs + release notes (local artifacts, gitignored)
@@ -217,7 +229,7 @@ log show --predicate 'subsystem == "com.vincent.MarkdownViewer"' --info --last 1
 
 Debug builds are signed ad‑hoc (`CODE_SIGN_IDENTITY=-`), which is enough for local development. Published releases go through `Scripts/release.sh`, which re-signs everything with a Developer ID certificate + Hardened Runtime, notarizes and staples the DMG, then signs it with the Sparkle EdDSA key and regenerates `appcast.xml`.
 
-## Reading and privacy (in development)
+## Reading and privacy
 
 Use the palette menu → **Reading & Privacy** or Settings on macOS to adjust type,
 spacing, page width, code wrapping and the status bar. **Focus Mode** hides the
@@ -245,7 +257,7 @@ directory. After reviewing an update, regenerate the web inventory with
 `python3 Scripts/web-sbom.py > Scripts/web-sbom.json`. The inventory covers the
 bundled web dependencies, not all transitive dependencies of the app.
 
-## Document recovery (macOS, in development)
+## Document recovery (macOS)
 
 When the disk version differs from your unsaved edits, compare both sources side by side.
 Choose **Keep My Edits** and **Save As…** to keep a separate copy, or confirm that
@@ -278,11 +290,13 @@ See the [approved roadmap (French)](ROADMAP.md) for v0.11 through v1.0, includin
 - [x] **Crash workaround (v0.8.1)** — pins the window to sRGB 8-bit to dodge a macOS QuartzCore/Metal half-float shader bug on Apple Silicon (reported to Apple)
 - [x] **Theme picker (v0.9)** — Auto / GitHub Light / GitHub Dark / Sepia, persisted per window
 - [x] **Crash recovery + visible Save As (v0.9.1)** — detached watchdog relaunches the app and reopens documents after a rare rendering crash; always-visible *File → Save As…*
+- [x] **Outline, direct PDF export, word count (v0.10)** — document outline menu, *File → Export as PDF…*, status bar
+- [x] **Document safety, private previews, reading settings (v0.11)** — conflict comparison, recoverable drafts, deleted file warning, blocked remote images, focus mode, working Quick Look extension
 - [ ] **Floating table of contents** — for long docs
 
 ## Contributing
 
-This is a personal project but contributions are welcome. The codebase is small (~1,600 lines of Swift) and built around a single design principle: **delegate to native macOS APIs whenever possible, drop down to JavaScript only for what `WKWebView` already renders for free.**
+This is a personal project but contributions are welcome. The codebase is small (~3,500 lines of Swift) and built around a single design principle: **delegate to native macOS APIs whenever possible, drop down to JavaScript only for what `WKWebView` already renders for free.**
 
 Open an issue first if you plan to add a major feature.
 
