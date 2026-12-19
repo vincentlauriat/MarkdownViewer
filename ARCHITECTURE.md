@@ -218,6 +218,8 @@ MarkdownViewerQL/                — extension Quick Look (macOS, v0.8)
 ## Points d'attention
 
 - **Sécurité `WKWebView`** : JavaScript activé, `markdown-it` tourne avec `html: false`, et DOMPurify wrap la sortie avant injection — aucun HTML non-fiable n'atteint le DOM. Navigation interceptée dans `decidePolicyFor` : les clics de liens externes ouvrent via `NSWorkspace.shared.open`, tout le reste est refusé.
+- **Arrêt du processus web** : quand le processus de contenu WebKit plante, l'aperçu est rechargé. Un document qui l'arrête deux fois en une minute s'affiche en texte brut jusqu'à sa modification (`WebView.Coordinator`).
+- **Dépendances** : bibliothèques web épinglées par SHA-256 et Sparkle par version exacte. `Scripts/audit-dependencies.py` les compare à osv.dev chaque semaine et à chaque changement.
 - **Images locales relatives** : à résoudre par rapport au dossier parent du fichier. Actuellement délégué au `WKWebView` puisque l'app n'est pas sandboxée ; si le sandbox est activé plus tard, un security-scoped bookmark sur le dossier parent est requis et `loadFileURL(_:allowingReadAccessTo:)` doit être ré-appliqué.
 - **Gros fichiers** : au-dessus de ~500 KB le rendu Markdown commence à ramer. Un renderer progressif (chunks, intersection observer) est la bonne piste mais hors v1.
 - **Cross-platform** : garder les imports `AppKit` hors de la couche modèle. `MarkdownDocument` et `FileWatcher` sont déjà AppKit-free ; le port iOS demande surtout un wrapper `WebView` UIKit-flavoured et un `FindBar` redesigné pour les compact width classes.

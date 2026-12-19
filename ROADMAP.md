@@ -57,14 +57,15 @@ Total initial de 44 à 71 jours, hors surcoût Duo. Les trois premiers sprints s
 
 - [x] Premier lot vérifié dans [PreviewPolicyTests](MarkdownViewerTests/PreviewPolicyTests.swift). CSP, stockage éphémère, texte brut sans DOMPurify, filtrage des liens et chemins, réglages d’images HTTPS et aperçu Quick Look hors ligne.
 - [x] Comparer les 31 ressources à [vendor.sha256](Scripts/vendor.sha256), refuser une copie altérée et contrôler [l’inventaire CycloneDX web](Scripts/web-sbom.json) en CI. Sources retéléchargées et vérifiées le 19 décembre 2026.
-- [ ] Valider le script de distribution sur une livraison autorisée. La vérification de signature Sparkle utilise désormais les outils de l’artefact SwiftPM. Compléter l’audit des dépendances et la détection des secrets.
+- [x] Valider le script de distribution sur une livraison réelle (v0.11.0), puis ne livrer un DMG qu’après tous les contrôles.
+- [x] Auditer les dépendances chaque semaine avec [osv.dev](Scripts/audit-dependencies.py). Secrets : détection et blocage au push activés sur GitHub, historique contrôlé avec gitleaks le 19 décembre 2026.
 
 - [ ] Traiter chaque document comme non fiable dans l’app et Quick Look. Définir une CSP restrictive, limiter les origines et fonctions WebKit, étudier le stockage non persistant. Garder le HTML brut désactivé et Mermaid en mode strict. Si DOMPurify manque, afficher le texte brut sans injecter de HTML.
 - [ ] Ouvrir HTTPS dans le navigateur, HTTP selon préférence et mailto dans le client mail sur action explicite. Résoudre les ancres dans la page, les .md relatifs dans l’app et les images locales dans le périmètre autorisé. Demander l’accès hors périmètre. Refuser javascript: et les schémas inconnus.
 - [ ] Contenu distant dans l’app avec choix demander par défaut, autoriser ou bloquer. Bloquer les ressources non sécurisées par défaut. Dans Quick Look, aucun chargement distant automatique. Couvrir les images, polices et redirections.
-- [ ] Établir un manifeste des ressources web avec versions et empreintes SHA-256 vérifiées avant installation. Auditer les dépendances, produire une SBOM, détecter les secrets et masquer chemins et données personnelles dans les journaux.
+- [x] Établir un manifeste des ressources web avec versions et empreintes SHA-256 vérifiées avant installation. Auditer les dépendances, produire une SBOM, détecter les secrets et masquer chemins et données personnelles dans les journaux.
 - [ ] Contrôler les entitlements, étudier App Sandbox et automatiser les vérifications du Hardened Runtime, des signatures, de la notarisation agrafée et de Sparkle déjà prévus par Scripts/release.sh.
-- [ ] Borner la complexité et le temps de rendu des documents coûteux. Prévoir une sortie lisible après échec.
+- [ ] Borner la complexité et le temps de rendu des documents coûteux. Fait : limites de taille, bibliothèques corrigées, retour en texte brut après deux arrêts de WebKit. Reste : interrompre un rendu qui ne se termine pas.
 
 **Validation** — Tester hors ligne, avec une ressource distante témoin, une bibliothèque absente, des liens interdits et une empreinte erronée. Vérifier l’absence de requête de contenu avant accord, le repli en texte et le refus d’une ressource altérée.
 

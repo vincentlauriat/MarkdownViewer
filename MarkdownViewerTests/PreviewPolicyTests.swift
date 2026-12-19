@@ -113,6 +113,19 @@ final class PreviewPolicyTests: XCTestCase {
         try await check("window.copyCode(0).trim() === 'let value = 1'")
         try await check("window.setReadingStyle(\(StoredReading().rawValue)); document.getElementById('content').style.maxWidth === '880px'")
         try await check("!!document.querySelector('.mermaid svg')")
+        // With Mermaid 10.9.1 this chart looped forever.
+        let gantt = """
+        ```mermaid
+        gantt
+          dateFormat YYYY-MM-DD
+          excludes monday,tuesday,wednesday,thursday,friday,saturday,sunday
+          section A
+          Task :a1, 2024-01-01, 3d
+        ```
+        """
+        _ = try await view.callAsyncJavaScript("renderMarkdown(input); await window.renderReady; return true",
+                                               arguments: ["input": gantt], in: nil, contentWorld: .page)
+        try await check("document.getElementById('content').childElementCount === 1")
         try await check("window.DOMPurify = undefined; renderMarkdown('# Raw'); document.querySelector('pre').textContent === '# Raw' && !document.querySelector('h1')")
     }
 }
