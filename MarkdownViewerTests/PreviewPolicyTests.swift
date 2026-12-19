@@ -192,6 +192,20 @@ final class PreviewPolicyTests: XCTestCase {
             (() => { const r = document.querySelector('h1').getBoundingClientRect();
                 return document.elementFromPoint(r.left + 5, r.top + 5).tagName === 'H1'; })()
             """)
+        // Once corrected, the document draws again. A diagram wider than the page can be scrolled.
+        let wide = """
+        ```mermaid
+        %%{init: {"flowchart":{"useMaxWidth":false}}}%%
+        graph LR
+        \((0..<40).map { "N\($0)[Step number \($0)]" }.joined(separator: "-->"))
+        ```
+        """
+        _ = try await view.callAsyncJavaScript("renderMarkdown(input); await window.renderReady; return true",
+                                               arguments: ["input": wide], in: nil, contentWorld: .page)
+        try await check("""
+            (() => { const e = document.querySelector('.mermaid'); e.scrollLeft = 1e6;
+                return !!e.querySelector('svg') && e.scrollLeft > 1000; })()
+            """)
         try await check("window.DOMPurify = undefined; renderMarkdown('# Raw'); document.querySelector('pre').textContent === '# Raw' && !document.querySelector('h1')")
     }
 }

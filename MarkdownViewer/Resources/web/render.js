@@ -171,7 +171,9 @@
         if (!window.mermaid) return;
         const blocks = target.querySelectorAll('pre > code.language-mermaid');
         mermaid.initialize({startOnLoad: false, securityLevel: 'strict', maxTextSize: 50000,
-            theme: document.body.dataset.theme === 'dark' ? 'dark' : 'default'});
+            theme: document.body.dataset.theme === 'dark' ? 'dark' : 'default',
+            // Black in every theme otherwise.
+            themeVariables: {treeView: {labelColor: 'currentColor', lineColor: 'currentColor'}}});
         blocks.forEach(function (code, index) {
             if (index >= 30 || code.textContent.length > 50000) return;
             const wrapper = document.createElement('div');

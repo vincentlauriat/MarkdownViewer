@@ -55,10 +55,8 @@
             text-align: center;
             margin: 1em 0;
             contain: paint;  /* a label cannot draw over the rest of the page */
+            overflow-x: auto;
         }
-        /* Mermaid always draws this type in black. */
-        .mermaid .treeView-node-label { fill: currentColor !important; }
-        .mermaid .treeView-node-line { stroke: currentColor !important; }
         /* YAML frontmatter (Obsidian / Tolaria / Jekyll) */
         .frontmatter {
             margin: 0 0 24px;
