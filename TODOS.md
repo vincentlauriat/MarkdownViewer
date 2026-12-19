@@ -142,11 +142,11 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [ ] FileWatcher : le retour d'un fichier dans un dossier illisible n'est pas détecté (limite système ; ⌘R actualise)
 - [ ] Brouillons : une session qui disparaît pendant le listage ne doit pas l'interrompre ; distinguer une erreur de lecture passagère d'un brouillon endommagé
 
-## v0.11.0 (livrée le 2026-12-19) — suites
+## v0.11.0 et v0.11.1 (2026-12-19) — suites
 
 - [x] `release.sh` : construire le DMG hors de `release/` et ne l'y déplacer qu'après notarisation et signature Sparkle vérifiées
 - [x] `release.sh` : exiger `status: Accepted`, lancer `spctl` sur l'app du DMG, refuser un `CFBundleVersion` qui n'augmente pas
-- [ ] Formules : markdown-it retire des `\` avant KaTeX (`\\` des matrices et `\,` perdus) ; extraire les formules avant l'analyse Markdown
+- [x] Formules : markdown-it retirait des `\` avant KaTeX (`\\` des matrices et `\,` perdus) ; extraire les formules avant l'analyse Markdown
 - [ ] Mermaid 10.9.8 inclut son propre DOMPurify 3.4.2 (avis publiés, exploitabilité non établie, la CSP bloque les scripts) : évaluer une version plus récente de Mermaid
 - [ ] Quick Look : recharger l'aperçu si WebKit s'arrête
 - [ ] Interrompre un rendu qui ne se termine pas (remplacer la WKWebView bloquée)

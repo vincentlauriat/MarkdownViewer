@@ -30,7 +30,6 @@ dl "https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@${HLJS}/build/highlight.
 dl "https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@${HLJS}/build/styles/github.css" "$VENDOR/highlight-github.min.css"
 dl "https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@${HLJS}/build/styles/github-dark.min.css" "$VENDOR/highlight-github-dark.min.css"
 dl "https://cdn.jsdelivr.net/npm/katex@${KATEX}/dist/katex.min.js" "$VENDOR/katex.min.js"
-dl "https://cdn.jsdelivr.net/npm/katex@${KATEX}/dist/contrib/auto-render.min.js" "$VENDOR/katex-auto-render.min.js"
 dl "https://cdn.jsdelivr.net/npm/katex@${KATEX}/dist/katex.min.css" "$VENDOR/katex.min.css"
 dl "https://cdn.jsdelivr.net/npm/mermaid@${MERMAID}/dist/mermaid.min.js" "$VENDOR/mermaid.min.js"
 dl "https://cdn.jsdelivr.net/npm/github-markdown-css@${GH_MD_CSS}/github-markdown.css" "$VENDOR/github-markdown.css"

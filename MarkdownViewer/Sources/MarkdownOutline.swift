@@ -56,6 +56,10 @@ enum MarkdownOutline {
                 i += 1
                 continue
             }
+            if let end = mathBlockEnd(lines, from: i) {
+                i = end + 1
+                continue
+            }
             if let atx = atxHeading(line) {
                 headings.append(OutlineHeading(id: headings.count, level: atx.level, title: atx.title))
                 i += 1
@@ -99,6 +103,25 @@ enum MarkdownOutline {
             if spaces >= 4 { return true }
         }
         return false
+    }
+
+    /// Last line of a `$$` block, by the same rule as `render.js`: no blank line
+    /// inside, and nothing after the closing mark.
+    private static func mathBlockEnd(_ lines: [String], from start: Int) -> Int? {
+        let first = withoutIndent(lines[start])
+        guard first.hasPrefix("$$") else { return nil }
+        var text = first.dropFirst(2)
+        var i = start
+        while true {
+            if let close = text.range(of: "$$") {
+                func isBlank(_ part: Substring) -> Bool { part.allSatisfy(\.isWhitespace) }
+                guard isBlank(text[close.upperBound...]) else { return nil }
+                return i == start && isBlank(text[..<close.lowerBound]) ? nil : i
+            }
+            i += 1
+            guard i < lines.count, !lines[i].allSatisfy(\.isWhitespace) else { return nil }
+            text = lines[i][...]
+        }
     }
 
     private static func opensFence(_ line: String) -> (marker: Character, length: Int)? {
