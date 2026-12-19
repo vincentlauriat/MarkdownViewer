@@ -142,7 +142,7 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [ ] FileWatcher : le retour d'un fichier dans un dossier illisible n'est pas détecté (limite système ; ⌘R actualise)
 - [ ] Brouillons : une session qui disparaît pendant le listage ne doit pas l'interrompre ; distinguer une erreur de lecture passagère d'un brouillon endommagé
 
-## v0.11.0 et v0.11.1 (2026-12-19) — suites
+## v0.11.0 à v0.12.0 (2026-12-19) — suites
 
 - [x] `release.sh` : construire le DMG hors de `release/` et ne l'y déplacer qu'après notarisation et signature Sparkle vérifiées
 - [x] `release.sh` : exiger `status: Accepted`, lancer `spctl` sur l'app du DMG, refuser un `CFBundleVersion` qui n'augmente pas
