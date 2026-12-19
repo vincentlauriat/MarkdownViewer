@@ -188,7 +188,8 @@
     function renderMath() {
         // Work outside the page: WebKit is far slower when each formula changes it.
         const content = document.createDocumentFragment();
-        content.append(...target.childNodes);
+        while (target.firstChild) content.append(target.firstChild);
+        const macros = {};  // \gdef in one formula applies to the next ones
         // 5,000 simple formulas take about 0.3 s. Past 5 s, keep the others as source.
         const deadline = performance.now() + 5000;
         content.querySelectorAll('.md-math').forEach(el => {
@@ -197,7 +198,7 @@
             const size = raw.startsWith('$$') ? 2 : raw.startsWith('$') ? 1 : 3;
             try {
                 katex.render(raw.slice(size, -size), el,
-                    {displayMode: 'display' in el.dataset, throwOnError: false});
+                    {displayMode: 'display' in el.dataset, throwOnError: false, macros});
             } catch { el.textContent = raw; }
         });
         target.append(content);

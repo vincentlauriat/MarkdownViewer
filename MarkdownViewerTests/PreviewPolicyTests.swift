@@ -201,6 +201,10 @@ extension PreviewPolicyTests {
             if !item.source.contains("# c") { XCTAssertEqual(result["errors"] as? Int, 0, item.source) }
             if item.source.hasPrefix("$5") { XCTAssertEqual(result["text"] as? String, item.source) }
         }
+        let macro = try await view.callAsyncJavaScript(
+            #"renderMarkdown('$\\gdef\\foo{\\mathbb{R}}$ then $\\foo$'); await window.renderReady; return document.querySelectorAll('.katex-html')[1].textContent"#,
+            arguments: [:], in: nil, contentWorld: .page)
+        XCTAssertEqual(macro as? String, "R", "A macro applies to the next formulas")
         let many = try await view.callAsyncJavaScript(
             "renderMarkdown('$x$ '.repeat(10001)); await window.renderReady; return document.querySelectorAll('.katex').length",
             arguments: [:], in: nil, contentWorld: .page)

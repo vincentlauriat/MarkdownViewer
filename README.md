@@ -34,7 +34,7 @@ It is a true native macOS document app — multi‑window, multi‑file, dark‑
 | 🌗 **Dark mode** | Follows the system theme automatically, syncs with `effectiveAppearance` |
 | 🎨 **GitHub‑flavoured rendering** | `markdown-it` + GFM tables + task lists |
 | 🌈 **Syntax highlighting** | `highlight.js` with GitHub light/dark themes |
-| 🧮 **Math** | Inline `$E=mc^2$` and display `$$ … $$` via KaTeX, matrices included; prices such as `$5` stay text |
+| 🧮 **Math** | Inline `$E=mc^2$` and display `$$ … $$` via KaTeX, matrices included; `$5 and $10` stays text |
 | 📊 **Diagrams** | Mermaid graphs, sequence diagrams, flowcharts |
 | ☑️ **Task lists** | Render `- [x]` / `- [ ]` natively |
 | 🔍 **Find** | `Cmd+F` opens a native search bar, `Cmd+G` / `Cmd+Shift+G` to navigate |
@@ -139,7 +139,7 @@ From now on, double‑clicking any `.md` opens it in MarkdownViewer in a new win
 │   └── vendor/                                    │
 │       ├── markdown-it · markdown-it-task-lists   │
 │       ├── highlight.js + GitHub themes           │
-│       ├── katex + fonts                         │
+│       ├── katex + fonts                          │
 │       ├── mermaid                                │
 │       ├── dompurify                              │
 │       └── github-markdown.css                    │

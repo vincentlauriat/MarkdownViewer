@@ -218,7 +218,7 @@ MarkdownViewerQL/                — extension Quick Look (macOS, v0.8)
 ## Points d'attention
 
 - **Sécurité `WKWebView`** : JavaScript activé, `markdown-it` tourne avec `html: false`, et DOMPurify wrap la sortie avant injection — aucun HTML non-fiable n'atteint le DOM. Navigation interceptée dans `decidePolicyFor` : les clics de liens externes ouvrent via `NSWorkspace.shared.open`, tout le reste est refusé.
-- **Formules** : `render.js` extrait les formules pendant l'analyse Markdown, pour que les `\` et les `_` arrivent intacts à KaTeX. `MarkdownOutline.swift` saute les blocs `$$` selon la même règle. 10 000 formules au plus sont rendues, en 5 s maximum ; les autres restent en source.
+- **Formules** : `render.js` extrait les formules pendant l'analyse Markdown, pour que les `\` et les `_` arrivent intacts à KaTeX. `MarkdownOutline.swift` saute les blocs `$$` selon la même règle. 10 000 formules au plus sont rendues, et aucune n'est commencée après 5 s ; les autres restent en source.
 - **Arrêt du processus web** : quand le processus de contenu WebKit plante, l'aperçu est rechargé. Un document qui l'arrête deux fois s'affiche en texte brut, avec un bandeau pour réessayer, jusqu'à sa modification (`WebView.Coordinator`).
 - **Dépendances** : bibliothèques web épinglées par SHA-256 et Sparkle par version exacte. `Scripts/audit-dependencies.py` les compare à osv.dev chaque semaine et à chaque changement.
 - **Images locales relatives** : à résoudre par rapport au dossier parent du fichier. Actuellement délégué au `WKWebView` puisque l'app n'est pas sandboxée ; si le sandbox est activé plus tard, un security-scoped bookmark sur le dossier parent est requis et `loadFileURL(_:allowingReadAccessTo:)` doit être ré-appliqué.
