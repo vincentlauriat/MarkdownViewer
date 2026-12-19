@@ -107,16 +107,17 @@ fi
 # (a monotonically increasing build number), NOT against the marketing version.
 # If we put "0.7.0" here while the installed app reports CFBundleVersion="1",
 # Sparkle's standard comparator sees [0,7,0] < [1] and concludes "up to date".
-# Read the number baked into the .app, and compare it with the committed feed
-# (the working copy may hold the result of an earlier run).
+# Read the number baked into the .app, and compare it with the feed
+# that installed apps read, on main.
 BUILD_NUMBER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Contents/Info.plist")
-PUBLISHED_BUILD=$(git show HEAD:appcast.xml | python3 -c '
+git fetch --quiet origin main
+PUBLISHED_BUILD=$(git show FETCH_HEAD:appcast.xml | python3 -c '
 import sys, xml.etree.ElementTree as ET
 tag = "{http://www.andymatuschak.org/xml-namespaces/sparkle}version"
 print(max(int(node.text) for node in ET.parse(sys.stdin.buffer).iter(tag)))
 ')
-if [ "$BUILD_NUMBER" -le "$PUBLISHED_BUILD" ]; then
-  echo "✗ CFBundleVersion $BUILD_NUMBER is not above the published build $PUBLISHED_BUILD:" >&2
+if ! [ "$BUILD_NUMBER" -gt "$PUBLISHED_BUILD" ]; then
+  echo "✗ CFBundleVersion $BUILD_NUMBER is not a whole number above the published build $PUBLISHED_BUILD:" >&2
   echo "  Sparkle would never offer this version. Bump it in project.yml." >&2
   exit 1
 fi
