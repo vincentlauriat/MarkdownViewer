@@ -16,11 +16,18 @@ class PreviewViewController: NSViewController, QLPreviewingController, WKNavigat
     // MARK: - View
 
     override func loadView() {
+        view = NSView()
+        installWebView()
+    }
+
+    private func installWebView() {
         let webView = WKWebView(frame: .zero, configuration: PreviewPolicy.configuration())
         webView.navigationDelegate = self
         webView.autoresizingMask = [.width, .height]
+        webView.frame = view.bounds
+        bundleReady = false
         self.webView = webView
-        view = NSView()
+        view.subviews.forEach { $0.removeFromSuperview() }
         view.addSubview(webView)
 
         guard let webRoot = Bundle.main.resourceURL?.appendingPathComponent("web") else { return }
@@ -36,7 +43,9 @@ class PreviewViewController: NSViewController, QLPreviewingController, WKNavigat
             handler(CocoaError(.fileReadUnknownStringEncoding))
             return
         }
+        _ = view  // loads it: the file can arrive first
         finish()
+        if webView == nil { installWebView() }  // the previous file ended as plain text
         markdown = content
         completion = handler
         // A blocked page answers nothing: only a timer on this side can give up.
@@ -44,11 +53,7 @@ class PreviewViewController: NSViewController, QLPreviewingController, WKNavigat
             try? await Task.sleep(nanoseconds: 10_000_000_000)
             if !Task.isCancelled { self?.showPlainText() }
         }
-        if webView == nil {
-            showPlainText()
-        } else if bundleReady {
-            render()
-        }
+        if bundleReady { render() }
     }
 
     // MARK: - WKNavigationDelegate
@@ -100,8 +105,9 @@ class PreviewViewController: NSViewController, QLPreviewingController, WKNavigat
 
     private func finish() {
         deadline?.cancel()
-        completion?(nil)
+        let handler = completion
         completion = nil
+        handler?(nil)
     }
 
     /// Last resort without WebKit. Releasing the web view also stops a blocked page.

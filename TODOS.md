@@ -149,7 +149,8 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] Formules : markdown-it retirait des `\` avant KaTeX (`\\` des matrices et `\,` perdus) ; extraire les formules avant l'analyse Markdown
 - [ ] Mermaid 10.9.8 inclut son propre DOMPurify 3.4.2 (avis publiés, exploitabilité non établie, la CSP bloque les scripts) : évaluer une version plus récente de Mermaid
 - [x] Quick Look : texte brut si WebKit s'arrête ou ne répond plus
-- [ ] Imprimer pendant un rendu bloqué garde l'ancien processus en vie (l'appel en attente retient la vue)
+- [ ] Aperçu bloqué : taper sans pause repousse le passage au texte brut (le délai repart à chaque modification)
+- [ ] Imprimer ou exporter en PDF pendant un rendu bloqué garde l'ancien processus en vie (l'appel en attente retient la vue)
 - [x] Interrompre un rendu qui ne se termine pas (remplacer la WKWebView bloquée)
 - [ ] lauriat.fr : compléter la page MarkdownViewer (marché, concurrents, gains, description technique)
 

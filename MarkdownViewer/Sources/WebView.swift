@@ -225,7 +225,10 @@ extension WebView {
                     try? await Task.sleep(nanoseconds: 3_000_000_000)
                     guard !Task.isCancelled, !state.finished, let self, self.generation == current else { return }
                     #if os(iOS)
-                    guard UIApplication.shared.applicationState == .active else { continue }
+                    // Back from the background, the page may need a moment to answer.
+                    if !state.answered { try? await Task.sleep(nanoseconds: 3_000_000_000) }
+                    guard !Task.isCancelled, !state.finished, self.generation == current,
+                          UIApplication.shared.applicationState == .active else { continue }
                     #endif
                     if !state.answered {
                         self.replaceBlockedPage()
