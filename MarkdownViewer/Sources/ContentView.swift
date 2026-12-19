@@ -16,6 +16,7 @@ struct ContentView: View {
     @AppStorage("allowHTTPLinks") private var allowHTTP = false
     @State private var loadOnce = false
     @State private var remoteImages = false
+    @State private var simplified = false
     @State private var blockedLink = false
     @State private var commands = NotificationCenter()
     #if os(macOS)
@@ -79,6 +80,7 @@ struct ContentView: View {
                     }
                 }
                 #endif
+                if simplified && effectiveMode != .code { simplifiedBar }
                 if remoteImages && imagePolicy == .ask && !loadOnce && effectiveMode != .code {
                     HStack {
                         Image(systemName: "hand.raised")
@@ -141,11 +143,23 @@ struct ContentView: View {
         }
     }
 
+    private var simplifiedBar: some View {
+        HStack {
+            Image(systemName: "exclamationmark.triangle")
+            Text("The preview stopped unexpectedly. Showing plain text.").font(.caption)
+            Spacer()
+            Button("Try Again") { commands.post(name: .retryPreview, object: nil) }
+        }
+        .padding(8)
+        .background(.bar)
+    }
+
     private var linkedContent: some View {
         layout
         .onReceive(commands.publisher(for: .remoteImagesDetected)) { note in
             remoteImages = note.object as? Bool ?? false
         }
+        .onReceive(commands.publisher(for: .previewSimplified)) { simplified = $0.object as? Bool ?? false }
         .onReceive(commands.publisher(for: .linkBlocked)) { _ in blockedLink = true }
         .onReceive(commands.publisher(for: .openRelativeDocument)) { note in
             guard let url = note.object as? URL else { return }

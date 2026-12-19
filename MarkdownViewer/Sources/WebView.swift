@@ -143,7 +143,6 @@ extension WebView {
         private var pendingRender: Task<Void, Never>?
         private var generation = 0
         private var stops = 0
-        private var lastStop = Date.distantPast
         var settledGeneration: Int? { bundleReady && pendingRender == nil ? generation : nil }
         var themeOverride: RenderTheme = .auto
         let commands: NotificationCenter
@@ -232,6 +231,7 @@ extension WebView {
                 else { return }
                 self?.runFind(query: query, forward: forward)
             }
+            observe(.retryPreview) { [weak self] _ in self?.retryPreview() }
             observe(.findNext) { [weak self] _ in self?.runFind(query: nil, forward: true) }
             observe(.findPrevious) { [weak self] _ in self?.runFind(query: nil, forward: false) }
             observe(.scrollToHeadingRequest) { [weak self] note in
@@ -268,11 +268,19 @@ extension WebView {
             bundleReady = false
             pendingRender?.cancel()
             pendingRender = nil
-            if Date().timeIntervalSince(lastStop) > 60 { stops = 0 }
-            lastStop = Date()
             stops += 1
             log.error("Web content process stopped (\(self.stops))")
-            if stops <= 3 { WebView.loadBundle(into: webView) }
+            if stops <= 3 {
+                WebView.loadBundle(into: webView)
+            } else {
+                commands.post(name: .previewSimplified, object: true)
+            }
+        }
+
+        private func retryPreview() {
+            guard stops > 0, let webView else { return }
+            stops = 0
+            if bundleReady { flush() } else { WebView.loadBundle(into: webView) }
         }
 
         private func applyReadingStyle() {
@@ -326,13 +334,15 @@ extension WebView {
             guard bundleReady, let webView else { return }
             let payload = WebPipeline.encodeForJS(documentMarkdown)
             let visible = lastFrontmatterVisible ? "true" : "false"
-            let render = stops < 2 ? "window.renderMarkdown(\(payload), '\(imagePolicy.rawValue)')"
+            let simplified = stops >= 2
+            let render = !simplified ? "window.renderMarkdown(\(payload), '\(imagePolicy.rawValue)')"
                 : "window.renderPlain(\(payload))"
             webView.evaluateJavaScript(
                 "window.setFrontmatterVisible && window.setFrontmatterVisible(\(visible)); \(render)"
             ) { [weak self] result, error in
                 guard let self, self.generation == current else { return }
                 self.commands.post(name: .remoteImagesDetected, object: result as? Bool ?? false)
+                self.commands.post(name: .previewSimplified, object: simplified)
                 if let error {
                     log.error("renderMarkdown failed: \(error.localizedDescription, privacy: .private)")
                 }

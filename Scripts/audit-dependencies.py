@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Fail when a bundled dependency has a known vulnerability (osv.dev)."""
+"""Fail when a bundled dependency has a known vulnerability (osv.dev).
+
+Libraries embedded inside another one, such as the DOMPurify copy in Mermaid,
+are not covered.
+"""
 import json
 import re
 import sys
@@ -24,12 +28,15 @@ if not queries or not sparkle:
     raise SystemExit("Cannot read the dependency versions")
 queries.append({"package": {"ecosystem": "SwiftURL", "name": "github.com/sparkle-project/Sparkle"},
                 "version": sparkle[1]})
-# A release known to be vulnerable proves that the service really answers.
-queries.append({"package": {"purl": "pkg:npm/dompurify@2.0.0"}})
+# osv.dev answers "nothing" for a name it does not know. One release known to be
+# vulnerable per ecosystem proves that the queries still match something.
+controls = [{"package": {"purl": "pkg:npm/dompurify@2.0.0"}}, {**queries[-1], "version": "2.9.1"}]
+queries += controls
 
 results = [result.get("vulns", []) for result in fetch("querybatch", {"queries": queries})["results"]]
-if len(results) != len(queries) or not results.pop():
-    raise SystemExit("osv.dev did not report the control vulnerability: audit not reliable")
+if len(results) != len(queries) or not all(results[-len(controls):]):
+    raise SystemExit("osv.dev did not report the control vulnerabilities: audit not reliable")
+del results[-len(controls):]
 found = 0
 for query, vulnerabilities in zip(queries, results):
     package = query["package"]

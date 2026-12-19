@@ -7,6 +7,7 @@ on:
   pull_request:
     paths:
       - Scripts/web-sbom.json
+      - Scripts/fetch-vendor.sh
       - Scripts/audit-dependencies.py
       - project.yml
       - .github/workflows/audit.yml

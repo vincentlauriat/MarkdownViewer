@@ -16,7 +16,13 @@ final class PreviewRecoveryTests: XCTestCase {
     }
 
     func testPreviewReturnsAfterWebContentStops() async throws {
-        let host = NSHostingView(rootView: MarkdownViewer.WebView(markdown: "# Title"))
+        let commands = NotificationCenter()
+        var simplified = false
+        let token = commands.addObserver(forName: .previewSimplified, object: nil, queue: nil) {
+            simplified = $0.object as? Bool ?? false
+        }
+        defer { commands.removeObserver(token) }
+        let host = NSHostingView(rootView: MarkdownViewer.WebView(markdown: "# Title", commands: commands))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 300),
                               styleMask: .titled, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -34,7 +40,7 @@ final class PreviewRecoveryTests: XCTestCase {
             XCTAssertTrue(marked)
             let pid = try XCTUnwrap(web.value(forKey: "_webProcessIdentifier") as? pid_t)
             // kill(0) would stop the test process itself.
-            guard pid > 1 else { throw XCTSkip("No web process to stop") }
+            guard pid > 1 else { throw CocoaError(.featureUnsupported) }
             XCTAssertEqual(kill(pid, SIGKILL), 0)
             let reloaded = await wait(for: web, "window.beforeStop === undefined && !!document.getElementById('content')")
             XCTAssertTrue(reloaded)
@@ -49,7 +55,17 @@ final class PreviewRecoveryTests: XCTestCase {
         ok = await wait(for: web, plain)
         XCTAssertTrue(ok, "A document that stops WebKit twice is shown as plain text")
 
-        host.rootView = MarkdownViewer.WebView(markdown: "# Other")
+        XCTAssertTrue(simplified, "The window is told about it")
+        commands.post(name: .retryPreview, object: nil)
+        ok = await wait(for: web, heading)
+        XCTAssertTrue(ok, "Try Again renders the document")
+        XCTAssertFalse(simplified)
+
+        try await stop()
+        try await stop()
+        ok = await wait(for: web, plain)
+        XCTAssertTrue(ok)
+        host.rootView = MarkdownViewer.WebView(markdown: "# Other", commands: commands)
         ok = await wait(for: web, "document.querySelector('h1')?.textContent === 'Other'")
         XCTAssertTrue(ok, "An edited document gets the full preview again")
     }

@@ -58,7 +58,7 @@ Total initial de 44 à 71 jours, hors surcoût Duo. Les trois premiers sprints s
 - [x] Premier lot vérifié dans [PreviewPolicyTests](MarkdownViewerTests/PreviewPolicyTests.swift). CSP, stockage éphémère, texte brut sans DOMPurify, filtrage des liens et chemins, réglages d’images HTTPS et aperçu Quick Look hors ligne.
 - [x] Comparer les 31 ressources à [vendor.sha256](Scripts/vendor.sha256), refuser une copie altérée et contrôler [l’inventaire CycloneDX web](Scripts/web-sbom.json) en CI. Sources retéléchargées et vérifiées le 19 décembre 2026.
 - [x] Valider le script de distribution sur une livraison réelle (v0.11.0), puis ne livrer un DMG qu’après tous les contrôles.
-- [x] Auditer les dépendances chaque semaine avec [osv.dev](Scripts/audit-dependencies.py). Secrets : détection et blocage au push activés sur GitHub, historique contrôlé avec gitleaks le 19 décembre 2026.
+- [x] Auditer les dépendances chaque semaine avec [osv.dev](Scripts/audit-dependencies.py), hors bibliothèques incluses dans une autre (DOMPurify dans Mermaid). Secrets : détection et blocage au push activés sur GitHub, historique contrôlé avec gitleaks le 19 décembre 2026.
 
 - [ ] Traiter chaque document comme non fiable dans l’app et Quick Look. Définir une CSP restrictive, limiter les origines et fonctions WebKit, étudier le stockage non persistant. Garder le HTML brut désactivé et Mermaid en mode strict. Si DOMPurify manque, afficher le texte brut sans injecter de HTML.
 - [ ] Ouvrir HTTPS dans le navigateur, HTTP selon préférence et mailto dans le client mail sur action explicite. Résoudre les ancres dans la page, les .md relatifs dans l’app et les images locales dans le périmètre autorisé. Demander l’accès hors périmètre. Refuser javascript: et les schémas inconnus.
