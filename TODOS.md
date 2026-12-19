@@ -129,10 +129,18 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 
 ## Intégrité des documents — restes de la relecture du 2026-12-19
 
-- [ ] Signaler sans fenêtre modale qu'un fichier ouvert a été supprimé (la fenêtre peut contenir la seule copie)
-- [ ] Reproposer les brouillons au lancement suivant après « Later » puis une fermeture normale ; « Later » sur le premier ne doit pas masquer les autres
-- [ ] Mettre à jour le marqueur de session quand un fichier ouvert est déplacé
-- [ ] Tester les dialogues de reprise par un arrêt forcé réel (`CrashRecovery` est désactivé sous XCTest)
+- [x] Signaler sans fenêtre modale qu'un fichier ouvert a été supprimé ou mis à la corbeille (bandeau avec « Save As… »)
+- [x] Reproposer les brouillons au lancement suivant après « Later » ; « Later » ne masque plus les suivants ; ignorer les brouillons d'une autre copie de l'app en cours d'exécution
+- [x] Mettre à jour le marqueur de session quand un fichier ouvert est déplacé
+- [x] FileWatcher : `ENOTDIR` traité comme `ENOENT` ; renommage d'un dossier parent pendant l'attente ; tout retour du fichier est signalé (la course à la réinscription n'a pas été reproduite en 30 essais)
+- [x] Tester l'enregistrement automatique après « Keep My Edits » : macOS refuse d'écraser le disque
+- [ ] Après « Keep My Edits », macOS affiche sa propre feuille « Save Anyway / Revert » à l'enregistrement automatique suivant : décider si on la garde
+- [x] Arrêt forcé réel sur une instance isolée : marqueur, dossier personnel temporaire et proposition du brouillon vérifiés
+- [ ] Vérifier à la main la réouverture des documents (« Open Selected ») et « Save a Copy… » après un arrêt forcé
+- [ ] La barre de recherche recouvre les boutons des bandeaux (images distantes, fichier supprimé)
+- [ ] FileWatcher : un lien symbolique parent redirigé pendant l'attente n'est pas détecté
+- [ ] FileWatcher : le retour d'un fichier dans un dossier illisible n'est pas détecté (limite système ; ⌘R actualise)
+- [ ] Brouillons : une session qui disparaît pendant le listage ne doit pas l'interrompre ; distinguer une erreur de lecture passagère d'un brouillon endommagé
 
 ## Dette technique & qualité (identifiée le 2026-07-02, socle livré le 2026-07-02 — branch `chore/quality-foundation`)
 

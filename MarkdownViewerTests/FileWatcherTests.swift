@@ -10,7 +10,11 @@ final class FileWatcherTests: XCTestCase {
     private var tempDir: URL!
     private var fileURL: URL!
 
+    private static let reason = "Watcher tests run without a window"
+
     override func setUp() async throws {
+        // macOS quits an idle app without windows, which would end the test run.
+        ProcessInfo.processInfo.disableAutomaticTermination(Self.reason)
         tempDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("FileWatcherTests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
@@ -19,6 +23,7 @@ final class FileWatcherTests: XCTestCase {
     }
 
     override func tearDown() async throws {
+        ProcessInfo.processInfo.enableAutomaticTermination(Self.reason)
         try? FileManager.default.removeItem(at: tempDir)
     }
 
@@ -99,6 +104,74 @@ final class FileWatcherTests: XCTestCase {
                 XCTAssertEqual(seen.last, text, "delay \(delay)")
             }
             try FileManager.default.removeItem(at: tempDir.appendingPathComponent("a"))
+        }
+    }
+
+    /// While the file is missing, its parents can be replaced at any level.
+    func testParentReplacementWhileWaiting() async throws {
+        let top = tempDir.appendingPathComponent("a")
+        let folder = top.appendingPathComponent("b", isDirectory: true)
+        let url = folder.appendingPathComponent("doc.md")
+        let replacements: [(String, () async throws -> Void)] = [
+            ("renamed", {
+                try FileManager.default.moveItem(at: top, to: self.tempDir.appendingPathComponent("moved"))
+            }),
+            ("replaced by a file", {
+                try FileManager.default.removeItem(at: top)
+                try "file".write(to: top, atomically: false, encoding: .utf8)
+                try await Task.sleep(nanoseconds: 300_000_000)
+                try FileManager.default.removeItem(at: top)
+            }),
+        ]
+        for (name, replace) in replacements {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try "one".write(to: url, atomically: true, encoding: .utf8)
+            var seen: [String] = []
+            let watcher = FileWatcher(url: url) {
+                if let text = try? String(contentsOf: url, encoding: .utf8) { seen.append(text) }
+            }
+            defer { watcher.stop() }
+            try FileManager.default.removeItem(at: url)
+            try await Task.sleep(nanoseconds: 400_000_000)
+            try await replace()
+            try await Task.sleep(nanoseconds: 300_000_000)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            for text in ["two", "three"] {
+                try text.write(to: url, atomically: true, encoding: .utf8)
+                for _ in 0..<60 where seen.last != text { try await Task.sleep(nanoseconds: 50_000_000) }
+                XCTAssertEqual(seen.last, text, name)
+            }
+            try FileManager.default.removeItem(at: top)
+        }
+    }
+
+    /// Another process removes the tree while the watcher reacts to each step.
+    func testTreeRemovalByAnotherProcess() async throws {
+        let top = tempDir.appendingPathComponent("a")
+        let folder = top.appendingPathComponent("b", isDirectory: true)
+        let url = folder.appendingPathComponent("doc.md")
+        func shell(_ script: String) async throws {
+            let path = top.path
+            try await Task.detached {
+                let process = Process()
+                process.executableURL = URL(fileURLWithPath: "/bin/sh")
+                process.arguments = ["-c", script, "sh", path]
+                try process.run()
+                process.waitUntilExit()
+            }.value
+        }
+        for round in 0..<12 {
+            try await shell("mkdir -p \"$1/b\" && echo one > \"$1/b/doc.md\"")
+            var last: String?
+            let watcher = FileWatcher(url: url) { last = try? String(contentsOf: url, encoding: .utf8) }
+            defer { watcher.stop() }
+            try await shell("rm \"$1/b/doc.md\"")
+            try await Task.sleep(nanoseconds: 250_000_000)
+            try await shell(round % 2 == 0 ? "rm -rf \"$1\"" : "rm -rf \"$1\"; echo x > \"$1\"; rm \"$1\"")
+            try await Task.sleep(nanoseconds: 250_000_000)
+            try await shell("mkdir -p \"$1/b\" && echo two > \"$1/b/doc.md\"")
+            for _ in 0..<30 where last != "two\n" { try await Task.sleep(nanoseconds: 50_000_000) }
+            XCTAssertEqual(last, "two\n", "round \(round)")
         }
     }
 

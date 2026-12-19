@@ -15,6 +15,41 @@ struct DraftStore {
         return DraftStore(root: base.appendingPathComponent("Drafts"), session: UUID())
     }()
 
+    /// Held while the session runs; the system releases it if the process dies.
+    private final class Lock {
+        private var fd: Int32 = -1
+
+        func hold(_ folder: URL) {
+            let path = DraftStore.lockFile(folder).path
+            if fd >= 0 {
+                // The folder may have been deleted and recreated since.
+                if FileManager.default.fileExists(atPath: path) { return }
+                close(fd)
+            }
+            fd = open(path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+            // Another copy only holds it for the instant of its own check.
+            if fd >= 0 { flock(fd, LOCK_EX) }
+        }
+
+        deinit { if fd >= 0 { close(fd) } }
+    }
+    private let lock = Lock()
+
+    init(root: URL, session: UUID) {
+        self.root = root
+        self.session = session
+    }
+
+    private static func lockFile(_ folder: URL) -> URL { folder.appendingPathComponent("session.lock") }
+
+    /// Another copy of the app still owns this folder.
+    private static func isLive(_ folder: URL) -> Bool {
+        let fd = open(lockFile(folder).path, O_RDWR | O_CLOEXEC)
+        guard fd >= 0 else { return false }
+        defer { close(fd) }
+        return flock(fd, LOCK_SH | LOCK_NB) != 0 && errno == EWOULDBLOCK
+    }
+
     struct Snapshot: Codable {
         let name: String
         let contents: Data
@@ -29,6 +64,7 @@ struct DraftStore {
     func write(_ document: MarkdownDocument, name: String, id: UUID) throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
                                                attributes: [.posixPermissions: 0o700])
+        lock.hold(directory)
         var container = directory
         var flags = URLResourceValues()
         flags.isExcludedFromBackup = true
@@ -46,8 +82,11 @@ struct DraftStore {
         for folder in try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) {
             guard let owner = UUID(uuidString: folder.lastPathComponent), owner != session,
                   try folder.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]).isDirectory == true,
-                  try folder.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink != true else { continue }
-            for url in try fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) {
+                  try folder.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink != true,
+                  !Self.isLive(folder) else { continue }
+            // One unreadable session must not hide the drafts of the others.
+            let contents = (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+            for url in contents {
                 guard url.pathExtension == "draft",
                       UUID(uuidString: url.deletingPathExtension().lastPathComponent) != nil,
                       try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { continue }
@@ -68,7 +107,7 @@ struct DraftStore {
     }
 
     @MainActor
-    func offerRecovery(automatic: Bool) {
+    func offerRecovery(automatic: Bool, ask: (Snapshot?) -> Choice = Self.ask) {
         do {
             let files = try pending()
             if files.isEmpty && !automatic {
@@ -78,28 +117,44 @@ struct DraftStore {
             }
             for file in files {
                 do {
-                    let draft = try read(file)
-                    let alert = NSAlert()
-                    alert.messageText = "Recover \(draft.name)?"
-                    alert.informativeText = "Save a separate copy or use File → Recover Drafts later. The original will stay unchanged."
-                    alert.addButton(withTitle: "Save a Copy…")
-                    alert.addButton(withTitle: "Later")
-                    let discard = alert.addButton(withTitle: "Delete Draft")
-                    discard.hasDestructiveAction = true
-                    switch alert.runModal() {
-                    case .alertFirstButtonReturn:
+                    let draft = try? read(file)
+                    switch ask(draft) {
+                    case .save:
+                        guard let draft else { continue }
                         let panel = NSSavePanel()
                         panel.nameFieldStringValue = "Recovered " + draft.name
                         if panel.runModal() == .OK, let url = panel.url {
                             try recover(file, to: url)
                         }
-                    case .alertThirdButtonReturn:
+                    case .delete:
                         try FileManager.default.removeItem(at: file)
-                    default: return
+                    case .later: continue
                     }
                 } catch { NSApp.presentError(error) }
             }
         } catch { NSApp.presentError(error) }
+    }
+
+    enum Choice { case save, later, delete }
+
+    /// `nil` means the draft is damaged: it can only be kept or deleted.
+    @MainActor
+    private static func ask(_ draft: Snapshot?) -> Choice {
+        let alert = NSAlert()
+        var choices: [Choice] = [.later, .delete]
+        if let draft {
+            alert.messageText = "Recover \(draft.name)?"
+            alert.informativeText = "Save a separate copy, or choose Later to be asked again next time. The original will stay unchanged."
+            alert.addButton(withTitle: "Save a Copy…")
+            choices.insert(.save, at: 0)
+        } else {
+            alert.messageText = "A recovery draft cannot be read"
+            alert.informativeText = "Delete it, or choose Later to be asked again next time."
+        }
+        alert.addButton(withTitle: "Later")
+        alert.addButton(withTitle: "Delete Draft").hasDestructiveAction = true
+        let index = alert.runModal().rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+        return choices.indices.contains(index) ? choices[index] : .later
     }
 }
 

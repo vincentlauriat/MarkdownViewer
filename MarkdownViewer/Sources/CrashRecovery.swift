@@ -59,11 +59,11 @@ final class CrashRecovery {
         spawnWatchdog()
         observeSessionEvents()
         scheduleHealthyReset()
-        if let previous {
-            let safeMode = relaunchCount > 1
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
-                DraftStore.current.offerRecovery(automatic: true)
-                guard !previous.documents.isEmpty else { return }
+        let safeMode = relaunchCount > 1
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+            // Drafts put off with "Later" come back even after a clean quit.
+            DraftStore.current.offerRecovery(automatic: true)
+            if let previous, !previous.documents.isEmpty {
                 let alert = NSAlert()
                 alert.messageText = safeMode ? "Repeated interruptions" : "Restore your previous session?"
                 alert.informativeText = "Select the files to reopen. Leave a file unchecked if it may have caused the interruption."
@@ -168,6 +168,11 @@ final class CrashRecovery {
         let center = NotificationCenter.default
         tokens.append(center.addObserver(
             forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.refreshMarker() }
+        })
+        tokens.append(center.addObserver(
+            forName: .documentMoved, object: nil, queue: .main
         ) { [weak self] _ in
             Task { @MainActor in self?.refreshMarker() }
         })
