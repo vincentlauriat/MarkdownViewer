@@ -33,6 +33,9 @@ final class CrashRecovery {
     private let launchEpoch = Int(Date().timeIntervalSince1970)
     private var relaunchCount: Int
     private var tokens: [NSObjectProtocol] = []
+    /// Documents of the interrupted session that are not reopened yet. They stay
+    /// in the marker so a second crash during the recovery dialogs keeps them.
+    private var awaiting: [URL] = []
 
     init() {
         markerURL = Self.makeMarkerURL()
@@ -51,7 +54,8 @@ final class CrashRecovery {
         // Inherit the crashed session's documents right away: if this session
         // crashes again before its windows appear, the list must survive the
         // chain so the next relaunch can still restore them.
-        writeMarker(documents: previous?.documents ?? [])
+        awaiting = previous?.documents ?? []
+        writeMarker(documents: awaiting)
         spawnWatchdog()
         observeSessionEvents()
         scheduleHealthyReset()
@@ -80,10 +84,16 @@ final class CrashRecovery {
                 alert.accessoryView = scroll
                 alert.addButton(withTitle: "Open Selected")
                 alert.addButton(withTitle: "Start Without Documents")
-                guard alert.runModal() == .alertFirstButtonReturn else { return }
+                guard alert.runModal() == .alertFirstButtonReturn else {
+                    self?.awaiting = []
+                    self?.refreshMarker()
+                    return
+                }
                 let selected = zip(previous.documents, choices).compactMap { url, choice in
                     choice.state == .on ? url : nil
                 }
+                self?.awaiting = selected
+                self?.refreshMarker()
                 if !selected.isEmpty { self?.reopen(selected) }
             }
         }
@@ -144,12 +154,13 @@ final class CrashRecovery {
     }
 
     private func refreshMarker(excluding closing: NSWindow? = nil) {
+        let open = NSApp.windows.filter { $0 !== closing }.compactMap(\.representedURL)
+        writeMarker(documents: Self.markerDocuments(open: open, awaiting: awaiting))
+    }
+
+    static func markerDocuments(open: [URL], awaiting: [URL]) -> [URL] {
         var seen = Set<URL>()
-        let documents = NSApp.windows
-            .filter { $0 !== closing }
-            .compactMap(\.representedURL)
-            .filter { seen.insert($0).inserted }
-        writeMarker(documents: documents)
+        return (open + awaiting).filter { seen.insert($0).inserted }
     }
 
     private func observeSessionEvents() {
@@ -216,7 +227,8 @@ final class CrashRecovery {
     private func reopen(_ documents: [URL]) {
         // Let the DocumentGroup scene finish launching before the open events
         // arrive, and skip anything macOS state restoration already reopened.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
+            self?.awaiting = []
             let alreadyOpen = Set(NSApp.windows.compactMap(\.representedURL))
             let missing = documents.filter { !alreadyOpen.contains($0) }
             guard !missing.isEmpty else { return }

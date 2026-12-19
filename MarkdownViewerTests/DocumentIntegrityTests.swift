@@ -1,0 +1,185 @@
+import AppKit
+import PDFKit
+import WebKit
+import XCTest
+@testable import MarkdownViewer
+
+/// Drive real document windows: saves, external writes, moves and drafts.
+@MainActor
+final class DocumentIntegrityTests: XCTestCase {
+    private var folder: URL!
+    private var url: URL!
+    private var document: NSDocument!
+    private var editor: NSTextView!
+
+    override func setUp() async throws {
+        folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("DocumentIntegrity-\(UUID().uuidString)", isDirectory: true)
+            .resolvingSymlinksInPath()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        url = folder.appendingPathComponent("doc.md")
+        try "# Start".write(to: url, atomically: true, encoding: .utf8)
+        (document, _) = try await NSDocumentController.shared.openDocument(withContentsOf: url, display: true)
+        try await wait { self.web?.navigationDelegate != nil }
+        let coordinator = try XCTUnwrap(web?.navigationDelegate as? MarkdownViewer.WebView.Coordinator)
+        try await wait { coordinator.settledGeneration != nil }
+        coordinator.commands.post(name: .toggleViewMode, object: nil)
+        try await wait { self.find(NSTextView.self) { $0.delegate is MarkdownEditor.Coordinator } != nil }
+        editor = find(NSTextView.self) { $0.delegate is MarkdownEditor.Coordinator }
+    }
+
+    override func tearDown() async throws {
+        window?.sheets.forEach { window?.endSheet($0) }
+        document?.updateChangeCount(.changeCleared)
+        document?.close()
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    private var window: NSWindow? { document.windowControllers.first?.window }
+    private var web: WKWebView? { find(WKWebView.self) { _ in true } }
+
+    private func find<T: NSView>(_: T.Type, where match: (T) -> Bool) -> T? {
+        func search(_ view: NSView) -> T? {
+            if let found = view as? T, match(found) { return found }
+            for child in view.subviews { if let found = search(child) { return found } }
+            return nil
+        }
+        return window?.contentView.flatMap(search)
+    }
+
+    private func wait(_ condition: () -> Bool) async throws {
+        for _ in 0..<100 {
+            if condition() { return }
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        XCTFail("Timed out")
+    }
+
+    private func pause() async throws { try await Task.sleep(nanoseconds: 900_000_000) }
+
+    /// XCTest never finishes the AppKit event that would close the undo group and
+    /// mark the document edited, so group each insertion explicitly.
+    private func type(_ text: String) async throws {
+        let undo = try XCTUnwrap(document.undoManager)
+        undo.groupsByEvent = false
+        undo.beginUndoGrouping()
+        editor.insertText(text, replacementRange: NSRange(location: editor.string.utf16.count, length: 0))
+        undo.endUndoGrouping()
+        for _ in 0..<50 where !document.isDocumentEdited {
+            try await Task.sleep(nanoseconds: 1_000_000)
+        }
+        XCTAssertTrue(document.isDocumentEdited)
+    }
+
+    private var drafts: Int {
+        (try? FileManager.default.contentsOfDirectory(atPath: DraftStore.current.directory.path).count) ?? 0
+    }
+
+    func testTypingAfterOwnSaveIsNotAConflict() async throws {
+        try await type(" one")
+        try await document.save(to: url, ofType: XCTUnwrap(document.fileType), for: .saveOperation)
+        try await type(" two")
+        try await pause()
+        XCTAssertEqual(window?.sheets.count, 0)
+        XCTAssertEqual(editor.string, "# Start one two")
+    }
+
+    func testTypingAfterAutosaveIsNotAConflict() async throws {
+        try await type(" one")
+        try await document.autosave(withImplicitCancellability: false)
+        XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), "# Start one")
+        try await type(" two")
+        try await pause()
+        XCTAssertEqual(window?.sheets.count, 0)
+        XCTAssertEqual(editor.string, "# Start one two")
+        XCTAssertEqual(drafts, 1)
+    }
+
+    func testAutosaveDoesNotOverwriteExternalContent() async throws {
+        try await type(" mine")
+        try "# Theirs".write(to: url, atomically: true, encoding: .utf8)
+        try await pause()
+        let saving = Task { try await document.autosave(withImplicitCancellability: false) }
+        try await pause()
+        XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), "# Theirs")
+        XCTAssertEqual(editor.string, "# Start mine")
+        saving.cancel()
+    }
+
+    func testMarkerKeepsDocumentsAwaitingRecovery() {
+        let a = URL(fileURLWithPath: "/tmp/a.md"), b = URL(fileURLWithPath: "/tmp/b.md")
+        XCTAssertEqual(CrashRecovery.markerDocuments(open: [], awaiting: [a, b]), [a, b])
+        XCTAssertEqual(CrashRecovery.markerDocuments(open: [b, b], awaiting: [a, b]), [b, a])
+    }
+
+    func testExternalWriteOverEditsIsAConflict() async throws {
+        try await type(" mine")
+        try "# Theirs".write(to: url, atomically: true, encoding: .utf8)
+        try await pause()
+        XCTAssertEqual(window?.sheets.count, 1)
+        XCTAssertEqual(editor.string, "# Start mine")
+    }
+
+    func testExternalMoveIsFollowedSilently() async throws {
+        let moved = folder.appendingPathComponent("moved.md")
+        try FileManager.default.moveItem(at: url, to: moved)
+        // macOS reports an uncoordinated move after up to a second or so.
+        try await wait { self.document.fileURL?.lastPathComponent == "moved.md" }
+        try await pause()
+        XCTAssertEqual(window?.sheets.count, 0)
+        XCTAssertEqual(editor.string, "# Start")
+        try "# After move".write(to: moved, atomically: true, encoding: .utf8)
+        try await wait { self.editor.string == "# After move" }
+        XCTAssertEqual(window?.sheets.count, 0)
+    }
+
+    func testExternalDeletionKeepsTextUntilFileReturns() async throws {
+        try FileManager.default.removeItem(at: url)
+        try await pause()
+        XCTAssertEqual(window?.sheets.count, 0)
+        XCTAssertEqual(editor.string, "# Start")
+        try "# Back".write(to: url, atomically: true, encoding: .utf8)
+        try await pause()
+        XCTAssertEqual(editor.string, "# Back")
+    }
+
+    func testUndoAfterReloadDoesNotCorruptText() async throws {
+        try await type(" a long edit that will be saved")
+        try await document.save(to: url, ofType: XCTUnwrap(document.fileType), for: .saveOperation)
+        try await pause()
+        try "# X".write(to: url, atomically: true, encoding: .utf8)
+        try await wait { self.editor.string == "# X" }
+        editor.undoManager?.undo()
+        try await pause()
+        XCTAssertTrue(["# X", "# Start", "# Start a long edit that will be saved"].contains(editor.string))
+    }
+
+    func testSaveAsClearsDraft() async throws {
+        try await type(" draft")
+        try await pause()
+        let before = drafts
+        try await document.save(to: folder.appendingPathComponent("copy.md"),
+                                ofType: XCTUnwrap(document.fileType), for: .saveAsOperation)
+        try await pause()
+        XCTAssertEqual(before, 1)
+        XCTAssertEqual(drafts, 0)
+    }
+
+    func testExportIgnoresScrollAndZoom() async throws {
+        let body = (0..<150).map { "Paragraph \($0)" }.joined(separator: "\n\n")
+        try "# First\n\n\(body)\n\nLast marker".write(to: url, atomically: true, encoding: .utf8)
+        try await wait { self.editor.string.hasPrefix("# First") }
+        try await pause()
+        let view = try XCTUnwrap(web)
+        let output = folder.appendingPathComponent("out.pdf")
+        for zoom in [1.0, 1.5] {
+            view.pageZoom = zoom
+            _ = try await view.evaluateJavaScript("window.scrollTo(0, 1500); window.scrollY")
+            try await PreviewPDF.write(view, to: output)
+            let text = try XCTUnwrap(PDFDocument(url: output)?.string)
+            let missing = (0..<150).filter { !text.contains("Paragraph \($0)") }
+            XCTAssertTrue(missing.isEmpty)
+            XCTAssertTrue(text.contains("First") && text.contains("Last marker"))
+        }
+    }
+}
