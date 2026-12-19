@@ -145,6 +145,36 @@ final class FileWatcherTests: XCTestCase {
         }
     }
 
+    /// Another process removes the tree while the watcher reacts to each step.
+    func testTreeRemovalByAnotherProcess() async throws {
+        let top = tempDir.appendingPathComponent("a")
+        let folder = top.appendingPathComponent("b", isDirectory: true)
+        let url = folder.appendingPathComponent("doc.md")
+        func shell(_ script: String) async throws {
+            let path = top.path
+            try await Task.detached {
+                let process = Process()
+                process.executableURL = URL(fileURLWithPath: "/bin/sh")
+                process.arguments = ["-c", script, "sh", path]
+                try process.run()
+                process.waitUntilExit()
+            }.value
+        }
+        for round in 0..<12 {
+            try await shell("mkdir -p \"$1/b\" && echo one > \"$1/b/doc.md\"")
+            var last: String?
+            let watcher = FileWatcher(url: url) { last = try? String(contentsOf: url, encoding: .utf8) }
+            defer { watcher.stop() }
+            try await shell("rm \"$1/b/doc.md\"")
+            try await Task.sleep(nanoseconds: 250_000_000)
+            try await shell(round % 2 == 0 ? "rm -rf \"$1\"" : "rm -rf \"$1\"; echo x > \"$1\"; rm \"$1\"")
+            try await Task.sleep(nanoseconds: 250_000_000)
+            try await shell("mkdir -p \"$1/b\" && echo two > \"$1/b/doc.md\"")
+            for _ in 0..<30 where last != "two\n" { try await Task.sleep(nanoseconds: 50_000_000) }
+            XCTAssertEqual(last, "two\n", "round \(round)")
+        }
+    }
+
     func testStopPreventsFurtherCallbacks() async throws {
         var callbackCount = 0
         let watcher = FileWatcher(url: fileURL) { callbackCount += 1 }

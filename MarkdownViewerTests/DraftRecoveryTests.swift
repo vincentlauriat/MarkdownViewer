@@ -78,10 +78,40 @@ extension DraftRecoveryTests {
             let launch = DraftStore(root: root, session: UUID())
             var asked: [String] = []
             launch.offerRecovery(automatic: true) { draft in
-                asked.append(draft.name)
-                return .alertSecondButtonReturn
+                asked.append(draft?.name ?? "damaged")
+                return .later
             }
             XCTAssertEqual(asked.sorted(), ["a.md", "b.md"])
         }
+    }
+
+    @MainActor
+    func testDamagedDraftCanBeDeletedWithoutHidingOthers() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let damaged = UUID(), session = UUID()
+        try DraftStore(root: root, session: session).write(MarkdownDocument(text: "x"), name: "x.md", id: damaged)
+        try Data("junk".utf8).write(to: DraftStore(root: root, session: session).file(damaged))
+        try DraftStore(root: root, session: UUID()).write(MarkdownDocument(text: "ok"), name: "ok.md", id: UUID())
+        let launch = DraftStore(root: root, session: UUID())
+        var asked: [String?] = []
+        launch.offerRecovery(automatic: true) { draft in
+            asked.append(draft?.name)
+            return draft == nil ? .delete : .later
+        }
+        XCTAssertEqual(asked.count, 2)
+        XCTAssertEqual(try launch.pending().map { try launch.read($0).name }, ["ok.md"])
+    }
+
+    func testLockSurvivesFolderDeletion() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let live = DraftStore(root: root, session: UUID())
+        let other = DraftStore(root: root, session: UUID())
+        try live.write(MarkdownDocument(text: "one"), name: "a.md", id: UUID())
+        try FileManager.default.removeItem(at: live.directory)
+        try live.write(MarkdownDocument(text: "two"), name: "a.md", id: UUID())
+        XCTAssertTrue(try other.pending().isEmpty)
+        withExtendedLifetime(live) {}
     }
 }

@@ -135,7 +135,10 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] FileWatcher : `ENOTDIR` traité comme `ENOENT` ; renommage d'un dossier parent pendant l'attente ; tout retour du fichier est signalé (la course à la réinscription n'a pas été reproduite en 30 essais)
 - [x] Tester l'enregistrement automatique après « Keep My Edits » : macOS refuse d'écraser le disque
 - [ ] Après « Keep My Edits », macOS affiche sa propre feuille « Save Anyway / Revert » à l'enregistrement automatique suivant : décider si on la garde
-- [ ] Tester les dialogues de reprise par un arrêt forcé réel (`CrashRecovery` est désactivé sous XCTest)
+- [x] Arrêt forcé réel sur une instance isolée : marqueur, dossier personnel temporaire et proposition du brouillon vérifiés
+- [ ] Vérifier à la main la réouverture des documents (« Open Selected ») et « Save a Copy… » après un arrêt forcé
+- [ ] La barre de recherche recouvre les boutons des bandeaux (images distantes, fichier supprimé)
+- [ ] FileWatcher : un lien symbolique parent redirigé pendant l'attente n'est pas détecté
 
 ## Dette technique & qualité (identifiée le 2026-07-02, socle livré le 2026-07-02 — branch `chore/quality-foundation`)
 

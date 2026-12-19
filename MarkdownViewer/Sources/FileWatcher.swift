@@ -38,7 +38,7 @@ final class FileWatcher {
         stop()
         let fd = open(url.path, O_EVTONLY)
         if fd >= 0 {
-            observe(fd, [.write, .delete, .rename, .extend]) { [weak self] in self?.handle(event: $0) }
+            observe(url, fd, [.write, .delete, .rename, .extend]) { [weak self] in self?.handle(event: $0) }
             // The file is back: report it, whichever event led here.
             if wasWaiting { handle(event: []) }
             return
@@ -50,28 +50,26 @@ final class FileWatcher {
         waiting = true
         // Entries appear in the closest existing folder. Folders above it send
         // it no event when they are renamed or removed, so watch those too.
-        var missing = url
-        var folder = url
+        var missing = url.standardizedFileURL
+        var folder = missing
         while folder.pathComponents.count > 1 {
             folder.deleteLastPathComponent()
             let fd = open(folder.path, O_EVTONLY)
             if fd >= 0 {
-                observe(fd, sources.isEmpty ? [.write, .delete, .rename, .extend] : [.delete, .rename]) {
-                    [weak self] _ in self?.start()
-                }
-            } else if sources.isEmpty {
-                guard Self.isMissing(errno) else { break }
+                let closest = sources.isEmpty
+                observe(folder, fd, closest ? [.write, .delete, .rename, .extend] : [.delete, .rename],
+                        expecting: closest ? missing : nil) { [weak self] _ in self?.start() }
+            } else if sources.isEmpty, Self.isMissing(errno) {
                 missing = folder
             }
         }
-        // It came back before the sources were active.
-        if FileManager.default.fileExists(atPath: missing.path) { start() }
     }
 
     /// `ENOTDIR`: a file took the place of a parent folder.
     private static func isMissing(_ code: Int32) -> Bool { code == ENOENT || code == ENOTDIR }
 
-    private func observe(_ fd: Int32, _ events: DispatchSource.FileSystemEvent,
+    private func observe(_ item: URL, _ fd: Int32, _ events: DispatchSource.FileSystemEvent,
+                         expecting missing: URL? = nil,
                          _ handler: @escaping @MainActor (DispatchSource.FileSystemEvent) -> Void) {
         let source = DispatchSource.makeFileSystemObjectSource(
             fileDescriptor: fd, eventMask: events, queue: .main
@@ -80,9 +78,22 @@ final class FileWatcher {
             guard let event = source?.data else { return }
             MainActor.assumeIsolated { handler(event) }
         }
+        // Events only flow from here on. Catch what changed since `open`.
+        source.setRegistrationHandler { [weak source] in
+            guard let source, !source.isCancelled else { return }
+            let replaced = !Self.isSameItem(fd, item)
+            let returned = missing.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+            if replaced || returned { MainActor.assumeIsolated { handler(.delete) } }
+        }
         source.setCancelHandler { close(fd) }
         sources.append(source)
         source.resume()
+    }
+
+    nonisolated private static func isSameItem(_ fd: Int32, _ item: URL) -> Bool {
+        var opened = stat(), current = stat()
+        return fstat(fd, &opened) == 0 && stat(item.path, &current) == 0
+            && opened.st_dev == current.st_dev && opened.st_ino == current.st_ino
     }
 
     private func handle(event: DispatchSource.FileSystemEvent) {

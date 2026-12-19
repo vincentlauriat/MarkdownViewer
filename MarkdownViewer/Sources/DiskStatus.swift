@@ -7,12 +7,16 @@ enum DiskStatus: Equatable {
 
     init(_ url: URL?) {
         guard let url else { self = .available; return }
-        // Every volume and iCloud Drive names its Trash this way. Reading the
-        // folder itself can be denied, so only look at the path.
+        var info = stat()
+        if stat(url.path, &info) != 0, errno == ENOENT || errno == ENOTDIR {
+            self = .missing
+            return
+        }
+        // Every volume and iCloud Drive names its Trash this way.
         if url.pathComponents.contains(where: { $0 == ".Trash" || $0 == ".Trashes" }) {
             self = .trashed
         } else {
-            self = FileManager.default.fileExists(atPath: url.path) ? .available : .missing
+            self = .available
         }
     }
 

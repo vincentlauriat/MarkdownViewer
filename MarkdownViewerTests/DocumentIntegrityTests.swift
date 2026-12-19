@@ -189,12 +189,19 @@ final class DocumentIntegrityTests: XCTestCase {
         try await wait { !self.bannerIsVisible }
     }
 
-    func testDiskStatus() {
+    func testDiskStatus() throws {
         XCTAssertEqual(DiskStatus(nil), .available)
         XCTAssertEqual(DiskStatus(url), .available)
         XCTAssertEqual(DiskStatus(folder.appendingPathComponent("none.md")), .missing)
-        for path in ["/Users/me/.Trash/a.md", "/Volumes/USB/.Trashes/501/a.md"] {
-            XCTAssertEqual(DiskStatus(URL(fileURLWithPath: path)), .trashed)
+        for path in [".Trash", ".Trashes/501"] {
+            let trash = folder.appendingPathComponent(path, isDirectory: true)
+            let file = trash.appendingPathComponent("a.md")
+            try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: true)
+            try "a".write(to: file, atomically: true, encoding: .utf8)
+            XCTAssertEqual(DiskStatus(file), .trashed)
+            // Emptying the Trash leaves the text in the window only.
+            try FileManager.default.removeItem(at: file)
+            XCTAssertEqual(DiskStatus(file), .missing)
         }
     }
 

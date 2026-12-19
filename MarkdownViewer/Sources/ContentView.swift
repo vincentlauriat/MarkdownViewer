@@ -198,7 +198,9 @@ struct ContentView: View {
             reload(url, manual: false)
         }
         .onReceive(commands.publisher(for: .reloadActiveDocument)) { _ in
-            if let fileURL { reload(fileURL, manual: true) }
+            guard let fileURL else { return }
+            checkDisk(fileURL)
+            reload(fileURL, manual: true)
         }
         .sheet(item: $conflict) { snapshot in
             ConflictComparison(conflict: snapshot, keep: { conflict = nil }) {

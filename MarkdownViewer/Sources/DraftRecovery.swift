@@ -20,9 +20,15 @@ struct DraftStore {
         private var fd: Int32 = -1
 
         func hold(_ folder: URL) {
-            guard fd < 0 else { return }
-            fd = open(DraftStore.lockFile(folder).path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
-            if fd >= 0 { flock(fd, LOCK_EX | LOCK_NB) }
+            let path = DraftStore.lockFile(folder).path
+            if fd >= 0 {
+                // The folder may have been deleted and recreated since.
+                if FileManager.default.fileExists(atPath: path) { return }
+                close(fd)
+            }
+            fd = open(path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+            // Another copy only holds it for the instant of its own check.
+            if fd >= 0 { flock(fd, LOCK_EX) }
         }
 
         deinit { if fd >= 0 { close(fd) } }
@@ -41,7 +47,7 @@ struct DraftStore {
         let fd = open(lockFile(folder).path, O_RDWR | O_CLOEXEC)
         guard fd >= 0 else { return false }
         defer { close(fd) }
-        return flock(fd, LOCK_EX | LOCK_NB) != 0 && errno == EWOULDBLOCK
+        return flock(fd, LOCK_SH | LOCK_NB) != 0 && errno == EWOULDBLOCK
     }
 
     struct Snapshot: Codable {
@@ -78,7 +84,9 @@ struct DraftStore {
                   try folder.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]).isDirectory == true,
                   try folder.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink != true,
                   !Self.isLive(folder) else { continue }
-            for url in try fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) {
+            // One unreadable session must not hide the drafts of the others.
+            let contents = (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+            for url in contents {
                 guard url.pathExtension == "draft",
                       UUID(uuidString: url.deletingPathExtension().lastPathComponent) != nil,
                       try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { continue }
@@ -99,7 +107,7 @@ struct DraftStore {
     }
 
     @MainActor
-    func offerRecovery(automatic: Bool, ask: (Snapshot) -> NSApplication.ModalResponse = Self.ask) {
+    func offerRecovery(automatic: Bool, ask: (Snapshot?) -> Choice = Self.ask) {
         do {
             let files = try pending()
             if files.isEmpty && !automatic {
@@ -109,33 +117,44 @@ struct DraftStore {
             }
             for file in files {
                 do {
-                    let draft = try read(file)
+                    let draft = try? read(file)
                     switch ask(draft) {
-                    case .alertFirstButtonReturn:
+                    case .save:
+                        guard let draft else { continue }
                         let panel = NSSavePanel()
                         panel.nameFieldStringValue = "Recovered " + draft.name
                         if panel.runModal() == .OK, let url = panel.url {
                             try recover(file, to: url)
                         }
-                    case .alertThirdButtonReturn:
+                    case .delete:
                         try FileManager.default.removeItem(at: file)
-                    default: continue
+                    case .later: continue
                     }
                 } catch { NSApp.presentError(error) }
             }
         } catch { NSApp.presentError(error) }
     }
 
+    enum Choice { case save, later, delete }
+
+    /// `nil` means the draft is damaged: it can only be kept or deleted.
     @MainActor
-    private static func ask(_ draft: Snapshot) -> NSApplication.ModalResponse {
+    private static func ask(_ draft: Snapshot?) -> Choice {
         let alert = NSAlert()
-        alert.messageText = "Recover \(draft.name)?"
-        alert.informativeText = "Save a separate copy, or choose Later to be asked again next time. The original will stay unchanged."
-        alert.addButton(withTitle: "Save a Copy…")
+        var choices: [Choice] = [.later, .delete]
+        if let draft {
+            alert.messageText = "Recover \(draft.name)?"
+            alert.informativeText = "Save a separate copy, or choose Later to be asked again next time. The original will stay unchanged."
+            alert.addButton(withTitle: "Save a Copy…")
+            choices.insert(.save, at: 0)
+        } else {
+            alert.messageText = "A recovery draft cannot be read"
+            alert.informativeText = "Delete it, or choose Later to be asked again next time."
+        }
         alert.addButton(withTitle: "Later")
-        let discard = alert.addButton(withTitle: "Delete Draft")
-        discard.hasDestructiveAction = true
-        return alert.runModal()
+        alert.addButton(withTitle: "Delete Draft").hasDestructiveAction = true
+        let index = alert.runModal().rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+        return choices.indices.contains(index) ? choices[index] : .later
     }
 }
 
