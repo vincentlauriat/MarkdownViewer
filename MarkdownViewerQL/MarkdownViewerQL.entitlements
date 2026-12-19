@@ -6,5 +6,9 @@
     <true/>
     <key>com.apple.security.files.user-selected.read-only</key>
     <true/>
+    <!-- WKWebView loads nothing in a sandbox without it, even local files.
+         The content security policy still blocks every remote request. -->
+    <key>com.apple.security.network.client</key>
+    <true/>
 </dict>
 </plist>

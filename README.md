@@ -291,7 +291,7 @@ See the [approved roadmap (French)](ROADMAP.md) for v0.11 through v1.0, includin
 - [x] **Theme picker (v0.9)** — Auto / GitHub Light / GitHub Dark / Sepia, persisted per window
 - [x] **Crash recovery + visible Save As (v0.9.1)** — detached watchdog relaunches the app and reopens documents after a rare rendering crash; always-visible *File → Save As…*
 - [x] **Outline, direct PDF export, word count (v0.10)** — document outline menu, *File → Export as PDF…*, status bar
-- [x] **Document safety, private previews, reading settings (v0.11)** — conflict comparison, recoverable drafts, deleted file warning, blocked remote images, focus mode, Quick Look fixed in released builds
+- [x] **Document safety, private previews, reading settings (v0.11)** — conflict comparison, recoverable drafts, deleted file warning, blocked remote images, focus mode, working Quick Look extension
 - [ ] **Floating table of contents** — for long docs
 
 ## Contributing

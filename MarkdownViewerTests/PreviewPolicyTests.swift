@@ -53,6 +53,14 @@ final class PreviewPolicyTests: XCTestCase {
         }
     }
 
+    /// macOS silently ignores an extension that declares another identifier.
+    func testQuickLookExtensionDeclaresThePreviewPoint() throws {
+        let plugins = try XCTUnwrap(Bundle.main.builtInPlugInsURL)
+        let bundle = try XCTUnwrap(Bundle(url: plugins.appendingPathComponent("MarkdownViewerQL.appex")))
+        let info = try XCTUnwrap(bundle.object(forInfoDictionaryKey: "NSExtension") as? [String: Any])
+        XCTAssertEqual(info["NSExtensionPointIdentifier"] as? String, "com.apple.quicklook.preview")
+    }
+
     func testImagesDeniedByDefault() async {
         for src in ["https://example.invalid/image.png", "http://example.invalid/pixel.png", "file:///image.png"] {
             do {

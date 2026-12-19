@@ -184,7 +184,7 @@ targets:
         CFBundleVersion: "8"
         CFBundleShortVersionString: "0.11.0"
         NSExtension:
-          NSExtensionPointIdentifier: com.apple.quicklook-preview
+          NSExtensionPointIdentifier: com.apple.quicklook.preview
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).PreviewViewController
           NSExtensionAttributes:
             QLSupportedContentTypes:

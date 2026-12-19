@@ -153,10 +153,12 @@ codesign_ts "$APPEX" --entitlements "$ROOT/MarkdownViewerQL/MarkdownViewerQL.ent
 echo "→ Codesigning the app itself with Developer ID + Hardened Runtime"
 codesign_ts "$STAGING"
 codesign --verify --strict --deep "$STAGING"
-SANDBOX=$(codesign -d --entitlements - --xml "$APPEX" 2>/dev/null \
-  | python3 -c 'import plistlib,sys; print(plistlib.loads(sys.stdin.buffer.read()).get("com.apple.security.app-sandbox"))')
-if [ "$SANDBOX" != "True" ]; then
-  echo "✗ The Quick Look extension is not sandboxed: macOS would ignore it" >&2
+if ! codesign -d --entitlements - --xml "$APPEX" 2>/dev/null | python3 -c '
+import plistlib, sys
+rights = plistlib.loads(sys.stdin.buffer.read())
+sys.exit(not all(rights.get("com.apple.security." + key) for key in ("app-sandbox", "network.client")))
+'; then
+  echo "✗ The Quick Look extension lost its entitlements: it would not work" >&2
   exit 1
 fi
 

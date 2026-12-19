@@ -188,7 +188,7 @@ MarkdownViewerQL/                — Quick Look preview extension (macOS, v0.8)
 6. `highlight.js` is invoked explicitly on the YAML `<code class="language-yaml">` block (markdown-it's `highlight` callback only fires on Markdown-parsed code fences, not on HTML we inject ourselves)
 
 ### Quick Look extension (v0.8, macOS only)
-1. `MarkdownViewerQL` is an app-extension target (`com.apple.quicklook-preview` extension point) embedded in `MarkdownViewer.app/Contents/PlugIns/` — `embed: true, link: false` in `project.yml`.
+1. `MarkdownViewerQL` is an app-extension target (`com.apple.quicklook.preview` extension point) embedded in `MarkdownViewer.app/Contents/PlugIns/` — `embed: true, link: false` in `project.yml`. The sandbox also needs `network.client`, or `WKWebView` loads nothing; the CSP still blocks remote content. `release.sh` refuses an extension without its sandbox.
 2. `PreviewViewController: QLPreviewingController` receives the file URL from Quick Look, reads the markdown, loads the **same bundled `web/` folder** (compiled into the extension's own bundle) into a `WKWebView`, and injects `window.renderMarkdown(...)` exactly like the main app — spacebar previews get code highlighting, KaTeX, Mermaid and dark mode for free.
 3. `QLSupportedContentTypes: [net.daringfireball.markdown]`. Unlike the main app, the extension **is sandboxed** (`app-sandbox` + `files.user-selected.read-only` entitlements) — required for extension processes.
 4. `release.sh` signs the `.appex` with Developer ID before signing the host app. Runtime validation requires a real signing identity: with ad-hoc signing the extension process crashes at XPC registration (nil team ID), so Quick Look only works on Developer ID-signed builds.
