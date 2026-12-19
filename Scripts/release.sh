@@ -35,7 +35,8 @@
 #   SIGNING_IDENTITY="Developer ID Application: …"  ./Scripts/release.sh 0.5.1
 #   NOTARY_PROFILE="AppliMacVincentGithub"          ./Scripts/release.sh 0.5.1
 #
-# Outputs release/MarkdownViewer-<version>.dmg, fully notarized. Release notes
+# Outputs release/MarkdownViewer-<version>.dmg, fully notarized. The DMG and
+# appcast.xml are only written once every check has passed. Release notes
 # live in release/release-notes-<version>.md (write them before publishing).
 # Does NOT push to GitHub — prints the suggested `gh release create` command.
 
@@ -102,6 +103,25 @@ if [ ! -d "$APP" ]; then
   exit 1
 fi
 
+# Sparkle compares <sparkle:version> against the running app's CFBundleVersion
+# (a monotonically increasing build number), NOT against the marketing version.
+# If we put "0.7.0" here while the installed app reports CFBundleVersion="1",
+# Sparkle's standard comparator sees [0,7,0] < [1] and concludes "up to date".
+# Read the number baked into the .app, and compare it with the feed
+# that installed apps read, on main.
+BUILD_NUMBER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Contents/Info.plist")
+git fetch --quiet origin main
+PUBLISHED_BUILD=$(git show FETCH_HEAD:appcast.xml | python3 -c '
+import sys, xml.etree.ElementTree as ET
+tag = "{http://www.andymatuschak.org/xml-namespaces/sparkle}version"
+print(max(int(node.text) for node in ET.parse(sys.stdin.buffer).iter(tag)))
+')
+if ! [ "$BUILD_NUMBER" -gt "$PUBLISHED_BUILD" ]; then
+  echo "✗ CFBundleVersion $BUILD_NUMBER is not a whole number above the published build $PUBLISHED_BUILD:" >&2
+  echo "  Sparkle would never offer this version. Bump it in project.yml." >&2
+  exit 1
+fi
+
 # 5. Stage to a clean directory, Developer ID sign with Hardened Runtime, package.
 # Direct in-place codesign fails because Xcode's post-build `lsregister`
 # adds `com.apple.provenance` xattrs, which `codesign --force` rejects with
@@ -111,6 +131,21 @@ SIGNING_IDENTITY="${SIGNING_IDENTITY:-Developer ID Application: Vincent LAURIAT 
 NOTARY_PROFILE="${NOTARY_PROFILE:-AppliMacVincentGithub}"
 
 STAGING_DIR="$(mktemp -d)"
+CHECK_MOUNT=""
+detach_check_mount() {
+  [ -n "$CHECK_MOUNT" ] || return 0
+  hdiutil detach "$CHECK_MOUNT" -quiet || { sleep 3; hdiutil detach "$CHECK_MOUNT" -force -quiet; }
+  CHECK_MOUNT=""
+}
+attach_check_mount() {
+  CHECK_MOUNT="$(hdiutil attach -nobrowse -readonly -noautoopen "$DMG" | awk -F '\t' 'END {print $NF}')"
+  [ -d "$CHECK_MOUNT" ] || { echo "✗ Could not mount $DMG" >&2; CHECK_MOUNT=""; return 1; }
+}
+cleanup() {
+  detach_check_mount || true
+  rm -rf "$STAGING_DIR"
+}
+trap cleanup EXIT
 STAGING="$STAGING_DIR/MarkdownViewer.app"
 echo "→ Staging to $STAGING_DIR"
 ditto --norsrc --noextattr --noacl "$APP" "$STAGING"
@@ -139,7 +174,7 @@ echo "→ Codesigning Sparkle.framework nested binaries (deepest first)"
 SPARKLE_FW="$STAGING/Contents/Frameworks/Sparkle.framework"
 SPARKLE_VER="$SPARKLE_FW/Versions/B"
 codesign_ts "$SPARKLE_VER/Autoupdate"
-codesign_ts "$SPARKLE_VER/XPCServices/Downloader.xpc"
+codesign_ts "$SPARKLE_VER/XPCServices/Downloader.xpc" --preserve-metadata=entitlements
 codesign_ts "$SPARKLE_VER/XPCServices/Installer.xpc"
 codesign_ts "$SPARKLE_VER/Updater.app"
 codesign_ts "$SPARKLE_FW"
@@ -162,10 +197,9 @@ sys.exit(not all(rights.get("com.apple.security." + key) for key in ("app-sandbo
   exit 1
 fi
 
-RELEASE_DIR="$ROOT/release"
-mkdir -p "$RELEASE_DIR"
-DMG="$RELEASE_DIR/MarkdownViewer-$VERSION.dmg"
-rm -f "$DMG"
+# Work on a private copy: release/ only ever receives a DMG that passed everything.
+RELEASE_DMG="$ROOT/release/MarkdownViewer-$VERSION.dmg"
+DMG="$STAGING_DIR/MarkdownViewer-$VERSION.dmg"
 
 # 5b. Build the DMG with a custom Finder layout: signed .app on the left,
 # /Applications alias on the right, background image with an arrow between them.
@@ -187,26 +221,33 @@ echo "→ Building $DMG with dmgbuild"
 "$DMGBUILD_VENV/bin/dmgbuild" -s "$ROOT/Scripts/dmg-settings.py" \
   -D app="$STAGING" -D background="$DMG_BG" "MarkdownViewer $VERSION" "$DMG" >/dev/null
 
-CHECK_MOUNT="$(hdiutil attach -nobrowse -readonly -noautoopen "$DMG" | awk -F '\t' 'END {print $NF}')"
+attach_check_mount
 DMG_OK=1
 for ITEM in .DS_Store .background.png Applications MarkdownViewer.app; do
   [ -e "$CHECK_MOUNT/$ITEM" ] || { echo "✗ DMG is missing $ITEM" >&2; DMG_OK=0; }
 done
 codesign --verify --strict --deep "$CHECK_MOUNT/MarkdownViewer.app" || DMG_OK=0
-hdiutil detach "$CHECK_MOUNT" -quiet || { sleep 3; hdiutil detach "$CHECK_MOUNT" -force -quiet; }
+detach_check_mount
 [ "$DMG_OK" = 1 ] || exit 1
-
-rm -rf "$STAGING_DIR"
 
 # 6. Notarize the DMG with Apple, then staple the ticket so the app
 # launches on machines without internet access.
 echo "→ Submitting $DMG to Apple notary service (this takes 2–5 min)"
-notary_run "$NOTARY_PROFILE" submit "$DMG" \
-  --wait
+NOTARY_LOG="$STAGING_DIR/notary.log"
+notary_run "$NOTARY_PROFILE" submit "$DMG" --wait 2>&1 | tee "$NOTARY_LOG"
+if ! grep -Eq '^ *status: Accepted *$' "$NOTARY_LOG"; then
+  echo "✗ Apple did not accept this DMG. Read the reasons with: notarytool log <id above>" >&2
+  exit 1
+fi
 
 echo "→ Stapling notarization ticket to the DMG"
 xcrun stapler staple "$DMG"
 xcrun stapler validate "$DMG"
+
+echo "→ Checking the app with Gatekeeper"
+attach_check_mount
+spctl -a -t exec -vv "$CHECK_MOUNT/MarkdownViewer.app"
+detach_check_mount
 
 # 7. Sign the DMG with the Sparkle EdDSA key and generate / refresh
 # `appcast.xml` so the in-app updater (Sparkle 2) can serve this version.
@@ -226,16 +267,9 @@ SIGNATURE=$(printf '%s' "$SPARKLE_SIG_LINE" | sed -n 's/.*sparkle:edSignature="\
 test -n "$SIGNATURE"
 "$SPARKLE_TOOLS/bin/sign_update" --account "MarkdownViewer" --verify "$DMG" "$SIGNATURE"
 
-# Sparkle compares <sparkle:version> against the running app's CFBundleVersion
-# (a monotonically increasing build number), NOT against the marketing version.
-# If we put "0.7.0" here while the installed app reports CFBundleVersion="1",
-# Sparkle's standard comparator sees [0,7,0] < [1] and concludes "up to date".
-# Read the actual CFBundleVersion baked into the .app and use that.
-BUILD_NUMBER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Contents/Info.plist")
-
 echo "→ Writing $ROOT/appcast.xml (sparkle:version=$BUILD_NUMBER, shortVersionString=$VERSION)"
 PUB_DATE=$(date -R)
-cat > "$ROOT/appcast.xml" <<APPCAST
+cat > "$STAGING_DIR/appcast.xml" <<APPCAST
 <?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
   <channel>
@@ -259,13 +293,18 @@ cat > "$ROOT/appcast.xml" <<APPCAST
 </rss>
 APPCAST
 
-DMG_SIZE=$(ls -lh "$DMG" | awk '{print $5}')
+# Everything passed: hand over the DMG and the matching feed together.
+mkdir -p "$ROOT/release"
+mv -f "$DMG" "$RELEASE_DMG"
+mv -f "$STAGING_DIR/appcast.xml" "$ROOT/appcast.xml"
+
+DMG_SIZE=$(ls -lh "$RELEASE_DMG" | awk '{print $5}')
 echo ""
-echo "✅ Built, signed, notarized, stapled and Sparkle-signed: $DMG ($DMG_SIZE)"
+echo "✅ Built, signed, notarized, stapled and Sparkle-signed: $RELEASE_DMG ($DMG_SIZE)"
 echo "✅ appcast.xml written for v$VERSION"
 echo ""
-echo "Next steps to publish on GitHub:"
+echo "Next steps to publish on GitHub, in this order (installed apps read appcast.xml from main):"
 echo "  1. gh release create v$VERSION ./release/MarkdownViewer-$VERSION.dmg --title \"v$VERSION\" --notes-file release/release-notes-$VERSION.md"
-echo "  2. git add appcast.xml && git commit -m 'docs: appcast for v$VERSION' && git push"
+echo "  2. then land appcast.xml on main through a pull request ('docs: appcast for v$VERSION')"
 echo ""
 echo "After both, Sparkle clients on older versions will be offered the update on next check."
