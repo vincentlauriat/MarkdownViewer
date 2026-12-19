@@ -129,11 +129,12 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 
 ## Intégrité des documents — restes de la relecture du 2026-12-19
 
-- [ ] Signaler sans fenêtre modale qu'un fichier ouvert a été supprimé (la fenêtre peut contenir la seule copie)
-- [ ] Reproposer les brouillons au lancement suivant après « Later » puis une fermeture normale ; « Later » sur le premier ne doit pas masquer les autres
-- [ ] Mettre à jour le marqueur de session quand un fichier ouvert est déplacé
-- [ ] FileWatcher : signaler un fichier recréé à l'instant précis de la réinscription ; traiter `ENOTDIR` comme `ENOENT` ; suivre le renommage d'un dossier parent pendant l'attente
-- [ ] Tester l'enregistrement automatique après « Keep My Edits »
+- [x] Signaler sans fenêtre modale qu'un fichier ouvert a été supprimé ou mis à la corbeille (bandeau avec « Save As… »)
+- [x] Reproposer les brouillons au lancement suivant après « Later » ; « Later » ne masque plus les suivants ; ignorer les brouillons d'une autre copie de l'app en cours d'exécution
+- [x] Mettre à jour le marqueur de session quand un fichier ouvert est déplacé
+- [x] FileWatcher : `ENOTDIR` traité comme `ENOENT` ; renommage d'un dossier parent pendant l'attente ; tout retour du fichier est signalé (la course à la réinscription n'a pas été reproduite en 30 essais)
+- [x] Tester l'enregistrement automatique après « Keep My Edits » : macOS refuse d'écraser le disque
+- [ ] Après « Keep My Edits », macOS affiche sa propre feuille « Save Anyway / Revert » à l'enregistrement automatique suivant : décider si on la garde
 - [ ] Tester les dialogues de reprise par un arrêt forcé réel (`CrashRecovery` est désactivé sous XCTest)
 
 ## Dette technique & qualité (identifiée le 2026-07-02, socle livré le 2026-07-02 — branch `chore/quality-foundation`)

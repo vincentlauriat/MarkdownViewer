@@ -12,6 +12,7 @@ final class DocumentIntegrityTests: XCTestCase {
     private var document: NSDocument!
     private var editor: NSTextView!
     private var commands: NotificationCenter!
+    private var fullHeight: CGFloat = 0
 
     override func setUp() async throws {
         folder = FileManager.default.temporaryDirectory
@@ -28,6 +29,8 @@ final class DocumentIntegrityTests: XCTestCase {
         commands.post(name: .toggleViewMode, object: nil)
         try await wait { self.find(NSTextView.self) { $0.delegate is MarkdownEditor.Coordinator } != nil }
         editor = find(NSTextView.self) { $0.delegate is MarkdownEditor.Coordinator }
+        try await wait { self.editorHeight > 100 }
+        fullHeight = editorHeight
         // Closed windows remove their drafts asynchronously.
         try await wait { self.drafts == 0 }
     }
@@ -50,6 +53,10 @@ final class DocumentIntegrityTests: XCTestCase {
         }
         return window?.contentView.flatMap(search)
     }
+
+    /// SwiftUI text has no NSView. Detect the bar by the height it takes from the editor.
+    private var bannerIsVisible: Bool { editorHeight < fullHeight - 10 }
+    private var editorHeight: CGFloat { editor.enclosingScrollView?.frame.height ?? 0 }
 
     private func wait(_ condition: () -> Bool) async throws {
         for _ in 0..<100 {
@@ -79,7 +86,8 @@ final class DocumentIntegrityTests: XCTestCase {
     private func reportDiskChange() { commands.post(name: .diskChanged, object: document.fileURL) }
 
     private var drafts: Int {
-        (try? FileManager.default.contentsOfDirectory(atPath: DraftStore.current.directory.path).count) ?? 0
+        ((try? FileManager.default.contentsOfDirectory(atPath: DraftStore.current.directory.path)) ?? [])
+            .filter { $0.hasSuffix(".draft") }.count
     }
 
     func testTypingAfterOwnSaveIsNotAConflict() async throws {
@@ -145,8 +153,13 @@ final class DocumentIntegrityTests: XCTestCase {
         let moved = folder.appendingPathComponent("moved.md")
         try FileManager.default.moveItem(at: url, to: moved)
         // macOS reports an uncoordinated move after up to a second or so.
+        let notified = expectation(forNotification: .documentMoved, object: nil)
         try await wait { self.document.fileURL?.lastPathComponent == "moved.md" }
+        await fulfillment(of: [notified], timeout: 3)
+        // The session marker lists the windows' represented files.
+        XCTAssertEqual(window?.representedURL?.lastPathComponent, "moved.md")
         try await pause()
+        XCTAssertFalse(bannerIsVisible)
         XCTAssertEqual(window?.sheets.count, 0)
         XCTAssertEqual(editor.string, "# Start")
         try "# After move".write(to: moved, atomically: true, encoding: .utf8)
@@ -159,9 +172,30 @@ final class DocumentIntegrityTests: XCTestCase {
         try await pause()
         XCTAssertEqual(window?.sheets.count, 0)
         XCTAssertEqual(editor.string, "# Start")
+        try await wait { self.bannerIsVisible }
         try "# Back".write(to: url, atomically: true, encoding: .utf8)
         try await pause()
         XCTAssertEqual(editor.string, "# Back")
+        try await wait { !self.bannerIsVisible }
+    }
+
+    /// macOS follows a trashed file and keeps saving edits into the Trash.
+    func testTrashedFileIsReported() async throws {
+        let trash = folder.appendingPathComponent(".Trash", isDirectory: true)
+        try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: url, to: trash.appendingPathComponent("doc.md"))
+        try await wait { self.bannerIsVisible }
+        try FileManager.default.moveItem(at: trash.appendingPathComponent("doc.md"), to: url)
+        try await wait { !self.bannerIsVisible }
+    }
+
+    func testDiskStatus() {
+        XCTAssertEqual(DiskStatus(nil), .available)
+        XCTAssertEqual(DiskStatus(url), .available)
+        XCTAssertEqual(DiskStatus(folder.appendingPathComponent("none.md")), .missing)
+        for path in ["/Users/me/.Trash/a.md", "/Volumes/USB/.Trashes/501/a.md"] {
+            XCTAssertEqual(DiskStatus(URL(fileURLWithPath: path)), .trashed)
+        }
     }
 
     func testUndoAfterReloadDoesNotCorruptText() async throws {
@@ -202,5 +236,30 @@ final class DocumentIntegrityTests: XCTestCase {
             XCTAssertTrue(missing.isEmpty)
             XCTAssertTrue(text.contains("First") && text.contains("Last marker"))
         }
+    }
+
+    /// Press the sheet's default button, "Keep My Edits".
+    private func keepEdits() throws {
+        let sheet = try XCTUnwrap(window?.sheets.first)
+        let key = try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+            windowNumber: sheet.windowNumber, context: nil, characters: "\r",
+            charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36))
+        XCTAssertTrue(sheet.performKeyEquivalent(with: key))
+    }
+
+    func testAutosaveAfterKeepingEditsDoesNotOverwriteDisk() async throws {
+        try await type(" mine")
+        try "# Theirs".write(to: url, atomically: true, encoding: .utf8)
+        try await wait { self.window?.sheets.count == 1 }
+        try keepEdits()
+        try await wait { self.window?.sheets.isEmpty == true }
+        do {
+            try await document.autosave(withImplicitCancellability: false)
+            XCTFail("Autosave must refuse to replace the external version")
+        } catch {}
+        XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), "# Theirs")
+        XCTAssertEqual(editor.string, "# Start mine")
+        XCTAssertTrue(document.isDocumentEdited)
     }
 }

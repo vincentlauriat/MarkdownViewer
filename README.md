@@ -256,7 +256,10 @@ keystrokes may be missing after an abrupt exit. Drafts are stored as unencrypted
 files in a private session directory under `~/Library/Application Support/MarkdownViewer/Drafts/`.
 Closing a document normally clears its snapshot. A clean quit clears the current session.
 After an interruption, save recovered drafts to new files and select the documents to reopen.
-Deferred drafts remain available under **File → Recover Drafts…** until saved or deleted.
+Deferred drafts are offered again at the next launch, and remain available under
+**File → Recover Drafts…** until saved or deleted. Drafts of another running copy are left alone.
+
+A bar above the document warns when its file was deleted or moved to the Trash, and offers **Save As…**.
 
 ## Roadmap
 

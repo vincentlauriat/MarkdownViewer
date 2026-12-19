@@ -124,7 +124,7 @@ MarkdownViewerQL/                — Quick Look preview extension (macOS, v0.8)
 
 ### Live reload
 1. Coordinator picks up `webView.window?.representedURL` (set by `DocumentGroup` once the window is attached)
-2. `FileWatcher` opens an `O_EVTONLY` file descriptor and a `DispatchSource` with mask `[.write, .delete, .rename, .extend]`
+2. `FileWatcher` opens an `O_EVTONLY` file descriptor and a `DispatchSource` with mask `[.write, .delete, .rename, .extend]`. While the file is missing, it watches its parent folders instead and reports the file when it returns
 3. On any event the change is debounced for 120 ms, then the file is re-read and `renderMarkdown(...)` re-injected
 4. On `.delete` / `.rename` (atomic save: vim, VS Code), the watcher closes the old fd and opens a new one against the same path before reloading
 5. Measured latency: ≈130 ms between disk change and re-render

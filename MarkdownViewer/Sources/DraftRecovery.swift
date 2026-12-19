@@ -15,6 +15,35 @@ struct DraftStore {
         return DraftStore(root: base.appendingPathComponent("Drafts"), session: UUID())
     }()
 
+    /// Held while the session runs; the system releases it if the process dies.
+    private final class Lock {
+        private var fd: Int32 = -1
+
+        func hold(_ folder: URL) {
+            guard fd < 0 else { return }
+            fd = open(DraftStore.lockFile(folder).path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+            if fd >= 0 { flock(fd, LOCK_EX | LOCK_NB) }
+        }
+
+        deinit { if fd >= 0 { close(fd) } }
+    }
+    private let lock = Lock()
+
+    init(root: URL, session: UUID) {
+        self.root = root
+        self.session = session
+    }
+
+    private static func lockFile(_ folder: URL) -> URL { folder.appendingPathComponent("session.lock") }
+
+    /// Another copy of the app still owns this folder.
+    private static func isLive(_ folder: URL) -> Bool {
+        let fd = open(lockFile(folder).path, O_RDWR | O_CLOEXEC)
+        guard fd >= 0 else { return false }
+        defer { close(fd) }
+        return flock(fd, LOCK_EX | LOCK_NB) != 0 && errno == EWOULDBLOCK
+    }
+
     struct Snapshot: Codable {
         let name: String
         let contents: Data
@@ -29,6 +58,7 @@ struct DraftStore {
     func write(_ document: MarkdownDocument, name: String, id: UUID) throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
                                                attributes: [.posixPermissions: 0o700])
+        lock.hold(directory)
         var container = directory
         var flags = URLResourceValues()
         flags.isExcludedFromBackup = true
@@ -46,7 +76,8 @@ struct DraftStore {
         for folder in try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) {
             guard let owner = UUID(uuidString: folder.lastPathComponent), owner != session,
                   try folder.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]).isDirectory == true,
-                  try folder.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink != true else { continue }
+                  try folder.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink != true,
+                  !Self.isLive(folder) else { continue }
             for url in try fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) {
                 guard url.pathExtension == "draft",
                       UUID(uuidString: url.deletingPathExtension().lastPathComponent) != nil,
@@ -68,7 +99,7 @@ struct DraftStore {
     }
 
     @MainActor
-    func offerRecovery(automatic: Bool) {
+    func offerRecovery(automatic: Bool, ask: (Snapshot) -> NSApplication.ModalResponse = Self.ask) {
         do {
             let files = try pending()
             if files.isEmpty && !automatic {
@@ -79,14 +110,7 @@ struct DraftStore {
             for file in files {
                 do {
                     let draft = try read(file)
-                    let alert = NSAlert()
-                    alert.messageText = "Recover \(draft.name)?"
-                    alert.informativeText = "Save a separate copy or use File → Recover Drafts later. The original will stay unchanged."
-                    alert.addButton(withTitle: "Save a Copy…")
-                    alert.addButton(withTitle: "Later")
-                    let discard = alert.addButton(withTitle: "Delete Draft")
-                    discard.hasDestructiveAction = true
-                    switch alert.runModal() {
+                    switch ask(draft) {
                     case .alertFirstButtonReturn:
                         let panel = NSSavePanel()
                         panel.nameFieldStringValue = "Recovered " + draft.name
@@ -95,11 +119,23 @@ struct DraftStore {
                         }
                     case .alertThirdButtonReturn:
                         try FileManager.default.removeItem(at: file)
-                    default: return
+                    default: continue
                     }
                 } catch { NSApp.presentError(error) }
             }
         } catch { NSApp.presentError(error) }
+    }
+
+    @MainActor
+    private static func ask(_ draft: Snapshot) -> NSApplication.ModalResponse {
+        let alert = NSAlert()
+        alert.messageText = "Recover \(draft.name)?"
+        alert.informativeText = "Save a separate copy, or choose Later to be asked again next time. The original will stay unchanged."
+        alert.addButton(withTitle: "Save a Copy…")
+        alert.addButton(withTitle: "Later")
+        let discard = alert.addButton(withTitle: "Delete Draft")
+        discard.hasDestructiveAction = true
+        return alert.runModal()
     }
 }
 

@@ -227,6 +227,7 @@ extension Notification.Name {
     static let remoteImagesDetected = Notification.Name("MarkdownViewer.remoteImagesDetected")
     static let openRelativeDocument = Notification.Name("MarkdownViewer.openRelativeDocument")
     static let linkBlocked = Notification.Name("MarkdownViewer.linkBlocked")
+    static let documentMoved = Notification.Name("MarkdownViewer.documentMoved")
     static let diskChanged = Notification.Name("MarkdownViewer.diskChanged")
     static let reloadActiveDocument = Notification.Name("MarkdownViewer.reloadActiveDocument")
     static let printActiveDocument = Notification.Name("MarkdownViewer.printActiveDocument")

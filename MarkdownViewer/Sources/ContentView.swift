@@ -23,6 +23,8 @@ struct ContentView: View {
     @State private var watcher: FileWatcher?
     @State private var conflict: DocumentConflict?
     @State private var reloadError: String?
+    @State private var diskStatus = DiskStatus.available
+    @State private var statusCheck: Task<Void, Never>?
     #endif
     @SceneStorage("viewMode") private var viewMode: ViewMode = .preview
     @SceneStorage("showFrontmatter") private var showFrontmatter: Bool = false
@@ -70,6 +72,13 @@ struct ContentView: View {
     private var layout: some View {
         ZStack(alignment: .top) {
             VStack(spacing: 0) {
+                #if os(macOS)
+                if let fileURL, let message = diskStatus.message(for: fileURL.lastPathComponent) {
+                    DiskStatusBar(message: message) {
+                        NSDocumentController.shared.document(for: fileURL)?.saveAs(nil)
+                    }
+                }
+                #endif
                 if remoteImages && imagePolicy == .ask && !loadOnce && effectiveMode != .code {
                     HStack {
                         Image(systemName: "hand.raised")
@@ -180,10 +189,12 @@ struct ContentView: View {
             watch(url)
             // Save As writes the new file before it is watched: compare once now.
             if let url { reload(url, manual: false) }
+            NotificationCenter.default.post(name: .documentMoved, object: nil)
         }
-        .onDisappear { watcher?.stop(); watcher = nil }
+        .onDisappear { watcher?.stop(); watcher = nil; statusCheck?.cancel() }
         .onReceive(commands.publisher(for: .diskChanged)) { note in
             guard let url = note.object as? URL, url == fileURL else { return }
+            checkDisk(url)
             reload(url, manual: false)
         }
         .onReceive(commands.publisher(for: .reloadActiveDocument)) { _ in
@@ -398,11 +409,23 @@ struct ContentView: View {
         watcher?.stop()
         watcher = nil
         conflict = nil
+        checkDisk(url)
         guard let url else { return }
         // Capture the command center only, never the view that owns the watcher.
         let center = commands
         watcher = FileWatcher(url: url) {
             center.post(name: .diskChanged, object: url)
+        }
+    }
+
+    private func checkDisk(_ url: URL?) {
+        statusCheck?.cancel()
+        let status = DiskStatus(url)
+        guard status == .missing else { diskStatus = status; return }
+        // macOS can take over a second to report that a missing file only moved.
+        statusCheck = Task {
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            if !Task.isCancelled { diskStatus = DiskStatus(url) }
         }
     }
 

@@ -5,7 +5,9 @@ private let log = Logger(subsystem: "com.vincent.MarkdownViewer", category: "Fil
 
 @MainActor
 final class FileWatcher {
-    private var source: DispatchSourceFileSystemObject?
+    private var sources: [DispatchSourceFileSystemObject] = []
+    /// The file is missing: its parent folders are watched instead.
+    private var waiting = false
     private var debounceTask: Task<Void, Never>?
     private var needsRebind = false
     let url: URL
@@ -18,68 +20,69 @@ final class FileWatcher {
     }
 
     deinit {
-        source?.cancel()
+        sources.forEach { $0.cancel() }
         debounceTask?.cancel()
     }
 
     func stop() {
         debounceTask?.cancel()
         debounceTask = nil
-        source?.cancel()
-        source = nil
+        sources.forEach { $0.cancel() }
+        sources = []
         needsRebind = false
+        waiting = false
     }
 
     private func start() {
+        let wasWaiting = waiting
         stop()
-        let file = open(url.path, O_EVTONLY)
-        // While a file is missing, observe the closest existing folder until it returns.
-        let waiting = file < 0 && errno == ENOENT
-        var fd = file
-        var missing = url
-        while waiting && fd < 0 && missing.pathComponents.count > 1 {
-            let folder = missing.deletingLastPathComponent()
-            fd = open(folder.path, O_EVTONLY)
-            if fd < 0 {
-                guard errno == ENOENT else { break }
-                missing = folder
-            }
+        let fd = open(url.path, O_EVTONLY)
+        if fd >= 0 {
+            observe(fd, [.write, .delete, .rename, .extend]) { [weak self] in self?.handle(event: $0) }
+            // The file is back: report it, whichever event led here.
+            if wasWaiting { handle(event: []) }
+            return
         }
-        guard fd >= 0 else {
+        guard Self.isMissing(errno) else {
             log.error("Cannot monitor document (errno \(errno))")
             return
         }
-
-        let source = DispatchSource.makeFileSystemObjectSource(
-            fileDescriptor: fd,
-            eventMask: [.write, .delete, .rename, .extend],
-            queue: .main
-        )
-        source.setEventHandler { [weak self] in
-            guard let self else { return }
-            guard let event = self.source?.data else { return }
-            if waiting {
-                if FileManager.default.fileExists(atPath: self.url.path) {
-                    self.handle(event: .rename)
-                } else {
-                    // The folder itself may have moved, vanished or been recreated.
-                    self.start()
+        waiting = true
+        // Entries appear in the closest existing folder. Folders above it send
+        // it no event when they are renamed or removed, so watch those too.
+        var missing = url
+        var folder = url
+        while folder.pathComponents.count > 1 {
+            folder.deleteLastPathComponent()
+            let fd = open(folder.path, O_EVTONLY)
+            if fd >= 0 {
+                observe(fd, sources.isEmpty ? [.write, .delete, .rename, .extend] : [.delete, .rename]) {
+                    [weak self] _ in self?.start()
                 }
-            } else {
-                self.handle(event: event)
+            } else if sources.isEmpty {
+                guard Self.isMissing(errno) else { break }
+                missing = folder
             }
         }
-        source.setCancelHandler { [fd] in
-            close(fd)
+        // It came back before the sources were active.
+        if FileManager.default.fileExists(atPath: missing.path) { start() }
+    }
+
+    /// `ENOTDIR`: a file took the place of a parent folder.
+    private static func isMissing(_ code: Int32) -> Bool { code == ENOENT || code == ENOTDIR }
+
+    private func observe(_ fd: Int32, _ events: DispatchSource.FileSystemEvent,
+                         _ handler: @escaping @MainActor (DispatchSource.FileSystemEvent) -> Void) {
+        let source = DispatchSource.makeFileSystemObjectSource(
+            fileDescriptor: fd, eventMask: events, queue: .main
+        )
+        source.setEventHandler { [weak source] in
+            guard let event = source?.data else { return }
+            MainActor.assumeIsolated { handler(event) }
         }
-        self.source = source
+        source.setCancelHandler { close(fd) }
+        sources.append(source)
         source.resume()
-        if waiting && FileManager.default.fileExists(atPath: url.path) {
-            handle(event: .rename)
-        } else if waiting && missing != url && FileManager.default.fileExists(atPath: missing.path) {
-            // A parent folder came back before the source was active.
-            start()
-        }
     }
 
     private func handle(event: DispatchSource.FileSystemEvent) {

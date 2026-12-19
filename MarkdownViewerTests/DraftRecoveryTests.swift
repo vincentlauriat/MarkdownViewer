@@ -5,13 +5,16 @@ final class DraftRecoveryTests: XCTestCase {
     func testInterruptedSessionRestoresExactBytesWithoutReplacingOriginal() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
-        let first = DraftStore(root: root, session: UUID())
+        var first: DraftStore! = DraftStore(root: root, session: UUID())
         let second = DraftStore(root: root, session: UUID())
         let id = UUID()
         let bytes = Data("\u{feff}# Draft\r\n📝".utf8)
         try first.write(MarkdownDocument(text: "old"), name: "notes.md", id: id)
         try first.write(MarkdownDocument(data: bytes), name: "notes.md", id: id)
         XCTAssertTrue(try first.pending().isEmpty)
+        // A running copy of the app keeps its drafts to itself.
+        XCTAssertTrue(try second.pending().isEmpty)
+        first = nil
         let draft = try XCTUnwrap(second.pending().first)
         XCTAssertEqual(try second.read(draft).name, "notes.md")
         let original = root.appendingPathComponent("notes.md")
@@ -45,19 +48,40 @@ extension DraftRecoveryTests {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = DraftStore(root: root, session: UUID())
-        let reader = DraftStore(root: root, session: UUID())
+        func drafts() -> [URL] {
+            ((try? FileManager.default.contentsOfDirectory(at: store.directory, includingPropertiesForKeys: nil)) ?? [])
+                .filter { $0.pathExtension == "draft" }
+        }
         let writer = DraftWriter(store: store)
         writer.edit(MarkdownDocument(text: "first"), url: nil)
         writer.edit(MarkdownDocument(text: "last"), url: nil)
         for _ in 0..<40 {
-            if try !reader.pending().isEmpty { break }
+            if !drafts().isEmpty { break }
             try await Task.sleep(nanoseconds: 50_000_000)
         }
-        let url = try XCTUnwrap(reader.pending().first)
-        XCTAssertEqual(try reader.read(url).contents, Data("last".utf8))
+        let url = try XCTUnwrap(drafts().first)
+        XCTAssertEqual(try store.read(url).contents, Data("last".utf8))
         writer.edit(MarkdownDocument(text: "discarded"), url: nil)
         writer.clear()
         try await Task.sleep(nanoseconds: 600_000_000)
-        XCTAssertTrue(try reader.pending().isEmpty)
+        XCTAssertTrue(drafts().isEmpty)
+    }
+
+    @MainActor
+    func testLaterKeepsEveryDraftAndStillOffersTheNext() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        for name in ["a.md", "b.md"] {
+            try DraftStore(root: root, session: UUID()).write(MarkdownDocument(text: name), name: name, id: UUID())
+        }
+        for _ in 0..<2 {
+            let launch = DraftStore(root: root, session: UUID())
+            var asked: [String] = []
+            launch.offerRecovery(automatic: true) { draft in
+                asked.append(draft.name)
+                return .alertSecondButtonReturn
+            }
+            XCTAssertEqual(asked.sorted(), ["a.md", "b.md"])
+        }
     }
 }
