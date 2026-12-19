@@ -167,7 +167,7 @@
     }
 
     let mermaidCounter = 0;
-    function transformMermaid() {
+    async function transformMermaid() {
         if (!window.mermaid) return;
         const blocks = target.querySelectorAll('pre > code.language-mermaid');
         mermaid.initialize({startOnLoad: false, securityLevel: 'strict', maxTextSize: 50000,
@@ -180,8 +180,16 @@
             wrapper.textContent = code.textContent;
             code.parentElement.replaceWith(wrapper);
         });
-        if (target.querySelectorAll('.mermaid').length) {
-            return mermaid.run({nodes: target.querySelectorAll('.mermaid')});
+        // One at a time: a diagram that fails must not take the others with it.
+        const current = revision;
+        for (const el of target.querySelectorAll('.mermaid')) {
+            if (current !== revision) return;
+            try {
+                await mermaid.run({nodes: [el]});
+            } catch {
+                el.textContent = 'Diagram unavailable';
+                mermaid.mermaidAPI.reset();  // forget the settings of this diagram
+            }
         }
     }
 

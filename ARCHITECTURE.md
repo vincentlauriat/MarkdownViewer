@@ -77,7 +77,7 @@
 | Parser MD | `markdown-it` 14 | CommonMark + GFM, plugin-friendly |
 | Coloration code | `highlight.js` 11 | Léger (~100 KB), thèmes GitHub light/dark |
 | Math | `KaTeX` 0.16 | Qualité serveur, rapide |
-| Diagrammes | `Mermaid` 10 | Standard de fait |
+| Diagrammes | `Mermaid` 11 | Standard de fait |
 | Sanitisation | `DOMPurify` 3 | Défense en profondeur au-dessus de `html: false` |
 | Style | `github-markdown-css` 5 | Look familier, light + dark |
 | File watching | `DispatchSource.makeFileSystemObjectSource` | Bas niveau, robuste, debouncé |
