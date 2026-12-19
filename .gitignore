@@ -52,3 +52,6 @@ PLAN.md
 
 # Sparkle binaries fetched on-demand by Scripts/release.sh
 .sparkle-tools/
+
+# dmgbuild venv created by Scripts/release.sh
+.dmgbuild-venv/

@@ -27,13 +27,13 @@
 #     the login keychain (created via Xcode → Settings → Accounts → Manage
 #     Certificates).
 #   - notarytool credentials stored under the keychain profile
-#     "MarkdownViewer-Notary":
-#       xcrun notarytool store-credentials "MarkdownViewer-Notary" \
+#     "AppliMacVincentGithub" (used when no App Store Connect API key is set):
+#       xcrun notarytool store-credentials "AppliMacVincentGithub" \
 #         --apple-id "vincent@lauriat.fr" --team-id "KFLACS69T9"
 #
 # Override defaults if needed:
 #   SIGNING_IDENTITY="Developer ID Application: …"  ./Scripts/release.sh 0.5.1
-#   NOTARY_PROFILE="MarkdownViewer-Notary"          ./Scripts/release.sh 0.5.1
+#   NOTARY_PROFILE="AppliMacVincentGithub"          ./Scripts/release.sh 0.5.1
 #
 # Outputs release/MarkdownViewer-<version>.dmg, fully notarized. Release notes
 # live in release/release-notes-<version>.md (write them before publishing).
@@ -120,9 +120,10 @@ ditto --norsrc --noextattr --noacl "$APP" "$STAGING"
 # Retry up to 5 times with a short backoff before giving up.
 codesign_ts() {
   local target="$1"
+  shift
   local attempt
   for attempt in 1 2 3 4 5; do
-    if codesign --force --options runtime --timestamp --sign "$SIGNING_IDENTITY" "$target" 2>&1; then
+    if codesign --force --options runtime --timestamp "$@" --sign "$SIGNING_IDENTITY" "$target" 2>&1; then
       return 0
     fi
     if [ "$attempt" -lt 5 ]; then
@@ -143,69 +144,55 @@ codesign_ts "$SPARKLE_VER/XPCServices/Installer.xpc"
 codesign_ts "$SPARKLE_VER/Updater.app"
 codesign_ts "$SPARKLE_FW"
 
-echo "→ Codesigning MarkdownViewerQL.appex (if present)"
+# macOS ignores a Quick Look extension that is not sandboxed, and a new
+# signature drops the entitlements unless they are passed again.
+echo "→ Codesigning MarkdownViewerQL.appex"
 APPEX="$STAGING/Contents/PlugIns/MarkdownViewerQL.appex"
-if [ -d "$APPEX" ]; then
-  codesign_ts "$APPEX/Contents/MacOS/MarkdownViewerQL"
-  codesign_ts "$APPEX"
-fi
+codesign_ts "$APPEX" --entitlements "$ROOT/MarkdownViewerQL/MarkdownViewerQL.entitlements"
 
 echo "→ Codesigning the app itself with Developer ID + Hardened Runtime"
 codesign_ts "$STAGING"
 codesign --verify --strict --deep "$STAGING"
+SANDBOX=$(codesign -d --entitlements - --xml "$APPEX" 2>/dev/null \
+  | python3 -c 'import plistlib,sys; print(plistlib.loads(sys.stdin.buffer.read()).get("com.apple.security.app-sandbox"))')
+if [ "$SANDBOX" != "True" ]; then
+  echo "✗ The Quick Look extension is not sandboxed: macOS would ignore it" >&2
+  exit 1
+fi
 
 RELEASE_DIR="$ROOT/release"
 mkdir -p "$RELEASE_DIR"
 DMG="$RELEASE_DIR/MarkdownViewer-$VERSION.dmg"
 rm -f "$DMG"
 
-# 5b. Build a friendly installer layout: signed .app on the left, /Applications
-# alias on the right, with a background image showing an arrow between them.
-DMG_VOLNAME="MarkdownViewer $VERSION"
-DMG_LAYOUT_DIR="$STAGING_DIR/dmg-layout"
-mkdir -p "$DMG_LAYOUT_DIR/.background"
-ditto --norsrc --noextattr --noacl "$STAGING" "$DMG_LAYOUT_DIR/MarkdownViewer.app"
-ln -s /Applications "$DMG_LAYOUT_DIR/Applications"
-"$ROOT/Scripts/make-dmg-background.swift" "$DMG_LAYOUT_DIR/.background/background.png" >/dev/null
+# 5b. Build the DMG with a custom Finder layout: signed .app on the left,
+# /Applications alias on the right, background image with an arrow between them.
+DMG_BG="$STAGING_DIR/background.png"
+"$ROOT/Scripts/make-dmg-background.swift" "$DMG_BG" >/dev/null
 
-echo "→ Creating writable DMG to configure Finder layout"
-RW_DMG="$STAGING_DIR/temp.dmg"
-hdiutil create -volname "$DMG_VOLNAME" -srcfolder "$DMG_LAYOUT_DIR" \
-  -fs HFS+ -format UDRW -ov "$RW_DMG" >/dev/null
+# dmgbuild and its two dependencies, installed once per requirements file into a
+# private venv, every wheel checked against its pinned hash.
+DMGBUILD_REQS="$ROOT/Scripts/dmgbuild-requirements.txt"
+DMGBUILD_VENV="$ROOT/.dmgbuild-venv/$(shasum -a 256 "$DMGBUILD_REQS" | cut -c1-12)"
+if [ ! -x "$DMGBUILD_VENV/bin/dmgbuild" ]; then
+  echo "→ Installing dmgbuild (one-time)"
+  python3 -m venv --clear "$DMGBUILD_VENV"
+  "$DMGBUILD_VENV/bin/pip" install --quiet --disable-pip-version-check \
+    --only-binary=:all: --require-hashes -r "$DMGBUILD_REQS"
+fi
 
-DMG_MOUNT=$(hdiutil attach -nobrowse -noverify -noautoopen "$RW_DMG" \
-  | awk -F '\t' 'END {print $NF}')
-echo "→ Mounted at $DMG_MOUNT — applying Finder layout via AppleScript"
+echo "→ Building $DMG with dmgbuild"
+"$DMGBUILD_VENV/bin/dmgbuild" -s "$ROOT/Scripts/dmg-settings.py" \
+  -D app="$STAGING" -D background="$DMG_BG" "MarkdownViewer $VERSION" "$DMG" >/dev/null
 
-# Position MarkdownViewer.app at (140, 200) and Applications at (400, 200),
-# in a 540 × 380 window. The background paints the arrow between them.
-osascript <<APPLESCRIPT
-tell application "Finder"
-    tell disk "$DMG_VOLNAME"
-        open
-        set current view of container window to icon view
-        set toolbar visible of container window to false
-        set statusbar visible of container window to false
-        set the bounds of container window to {200, 100, 740, 480}
-        set view_options to the icon view options of container window
-        set arrangement of view_options to not arranged
-        set icon size of view_options to 128
-        set background picture of view_options to file ".background:background.png"
-        set position of item "MarkdownViewer.app" of container window to {140, 200}
-        set position of item "Applications" of container window to {400, 200}
-        update without registering applications
-        delay 1
-        close
-    end tell
-end tell
-APPLESCRIPT
-
-# Make sure the .DS_Store is flushed before unmounting
-sync
-hdiutil detach "$DMG_MOUNT" -quiet
-
-echo "→ Converting RW DMG to compressed read-only $DMG"
-hdiutil convert "$RW_DMG" -format UDZO -imagekey zlib-level=9 -ov -o "$DMG" >/dev/null
+CHECK_MOUNT="$(hdiutil attach -nobrowse -readonly -noautoopen "$DMG" | awk -F '\t' 'END {print $NF}')"
+DMG_OK=1
+for ITEM in .DS_Store .background.png Applications MarkdownViewer.app; do
+  [ -e "$CHECK_MOUNT/$ITEM" ] || { echo "✗ DMG is missing $ITEM" >&2; DMG_OK=0; }
+done
+codesign --verify --strict --deep "$CHECK_MOUNT/MarkdownViewer.app" || DMG_OK=0
+hdiutil detach "$CHECK_MOUNT" -quiet || { sleep 3; hdiutil detach "$CHECK_MOUNT" -force -quiet; }
+[ "$DMG_OK" = 1 ] || exit 1
 
 rm -rf "$STAGING_DIR"
 

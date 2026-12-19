@@ -46,8 +46,8 @@ targets:
       path: MarkdownViewer/Info.plist
       properties:
         CFBundleDisplayName: MarkdownViewer
-        CFBundleShortVersionString: "0.10.0"
-        CFBundleVersion: "7"
+        CFBundleShortVersionString: "0.11.0"
+        CFBundleVersion: "8"
         LSMinimumSystemVersion: "13.0"
         NSHighResolutionCapable: true
         NSPrincipalClass: NSApplication
@@ -86,8 +86,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.vincent.MarkdownViewer
         PRODUCT_NAME: MarkdownViewer
-        MARKETING_VERSION: "0.10.0"
-        CURRENT_PROJECT_VERSION: "7"
+        MARKETING_VERSION: "0.11.0"
+        CURRENT_PROJECT_VERSION: "8"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         COMBINE_HIDPI_IMAGES: YES
@@ -118,8 +118,8 @@ targets:
       path: MarkdownViewer/Info-iOS.plist
       properties:
         CFBundleDisplayName: MarkdownViewer
-        CFBundleShortVersionString: "0.10.0"
-        CFBundleVersion: "7"
+        CFBundleShortVersionString: "0.11.0"
+        CFBundleVersion: "8"
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
@@ -160,8 +160,8 @@ targets:
         MDVIEWER_IOS_ID: com.vincent.MarkdownViewer
         PRODUCT_BUNDLE_IDENTIFIER: "$(MDVIEWER_IOS_ID)"
         PRODUCT_NAME: MarkdownViewer
-        MARKETING_VERSION: "0.10.0"
-        CURRENT_PROJECT_VERSION: "7"
+        MARKETING_VERSION: "0.11.0"
+        CURRENT_PROJECT_VERSION: "8"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         TARGETED_DEVICE_FAMILY: "1,2"   # iPhone + iPad
@@ -181,8 +181,8 @@ targets:
       path: MarkdownViewerQL/Info.plist
       properties:
         CFBundleDisplayName: MarkdownViewer Quick Look
-        CFBundleVersion: "7"
-        CFBundleShortVersionString: "0.10.0"
+        CFBundleVersion: "8"
+        CFBundleShortVersionString: "0.11.0"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.quicklook-preview
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).PreviewViewController
