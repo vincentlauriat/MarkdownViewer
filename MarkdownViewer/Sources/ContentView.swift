@@ -80,6 +80,9 @@ struct ContentView: View {
                     }
                 }
                 #endif
+                #if os(macOS)
+                if !focusMode { DefaultAppBar() }
+                #endif
                 if simplified && effectiveMode != .code { simplifiedBar }
                 if remoteImages && imagePolicy == .ask && !loadOnce && effectiveMode != .code {
                     HStack {

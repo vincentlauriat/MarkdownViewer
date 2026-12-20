@@ -75,6 +75,9 @@ struct ReadingSettings: View {
             } footer: {
                 Text("Loading remote images contacts their servers and can reveal that you opened the document. Quick Look never loads remote images.")
             }
+            #if os(macOS)
+            DefaultAppSettings()
+            #endif
         }
         .formStyle(.grouped)
         .navigationTitle("Reading & Privacy")

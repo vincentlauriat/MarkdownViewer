@@ -147,6 +147,9 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] `release.sh` : construire le DMG hors de `release/` et ne l'y déplacer qu'après notarisation et signature Sparkle vérifiées
 - [x] `release.sh` : exiger `status: Accepted`, lancer `spctl` sur l'app du DMG, refuser un `CFBundleVersion` qui n'augmente pas
 - [x] Formules : markdown-it retirait des `\` avant KaTeX (`\\` des matrices et `\,` perdus) ; extraire les formules avant l'analyse Markdown
+- [ ] CI : rendre `testExternalSaveUpdatesOnlyItsDocumentWindow` insensible au verrou du cache Metal (`flock` dans `MTLCompilerFSCache`, machines GitHub)
+- [x] v0.12.0 : mise à jour Sparkle depuis 0.11.1 et Quick Look confirmés par Vincent, lauriat.fr envoyé par FTP (2026-12-20)
+- [x] Proposer MarkdownViewer comme app par défaut des fichiers Markdown (non publié)
 - [x] Mermaid 11.17.2 (DOMPurify 3.4.12 inclus, avis restants non applicables)
 - [ ] Mermaid 13 : réécriture sans nettoyage HTML, sortie le 2026-12-16 ; à réévaluer quand elle aura mûri
 - [x] Mermaid : une couleur invalide casse tous les diagrammes jusqu'au rechargement (appeler `mermaid.mermaidAPI.reset()` après un échec)
