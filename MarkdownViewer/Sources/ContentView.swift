@@ -492,7 +492,7 @@ struct ContentView: View {
     private func reload(_ url: URL, manual: Bool, approval: DocumentConflict? = nil) {
         guard let native = NSDocumentController.shared.document(for: url),
               native.fileURL == url, let type = native.fileType else {
-            if manual { reloadError = "The file is no longer available at its original location." }
+            if manual { reloadError = String(localized: "The file is no longer available at its original location.") }
             return
         }
         if !manual {

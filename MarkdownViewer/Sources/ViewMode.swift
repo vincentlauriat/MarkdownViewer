@@ -9,9 +9,9 @@ enum ViewMode: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .preview: "Preview"
-        case .split: "Split"
-        case .code: "Source"
+        case .preview: String(localized: "Preview")
+        case .split: String(localized: "Split")
+        case .code: String(localized: "Source")
         }
     }
 

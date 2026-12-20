@@ -105,7 +105,7 @@ struct DefaultAppBar: View {
 
     private var message: some View {
         Label(app.failed ? DefaultAppSettings.failure
-              : "MarkdownViewer is not your default app for Markdown files.",
+              : String(localized: "MarkdownViewer is not your default app for Markdown files."),
               systemImage: "doc.badge.gearshape")
             .font(.caption)
     }
@@ -119,7 +119,7 @@ struct DefaultAppBar: View {
 }
 
 struct DefaultAppSettings: View {
-    static let failure = "macOS did not change the default app. In Finder, select a .md file and choose Get Info. Pick MarkdownViewer under Open with, then click Change All."
+    static let failure = String(localized: "macOS did not change the default app. In Finder, select a .md file and choose Get Info. Pick MarkdownViewer under Open with, then click Change All.")
     @ObservedObject private var app = DefaultApp.shared
 
     var body: some View {

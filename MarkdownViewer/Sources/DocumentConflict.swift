@@ -39,7 +39,7 @@ struct ConflictComparison: View {
         .frame(minWidth: 620, idealWidth: 840, minHeight: 360, idealHeight: 520)
     }
 
-    private func column(_ title: String, _ document: MarkdownDocument) -> some View {
+    private func column(_ title: LocalizedStringKey, _ document: MarkdownDocument) -> some View {
         VStack(alignment: .leading) {
             Text(title).bold()
             Text(document.formatDescription).font(.caption).foregroundStyle(.secondary)

@@ -47,7 +47,7 @@ struct ReadingSettings: View {
         Form {
             Section("Reading") {
                 Picker("Typeface", selection: $style.value.typeface) {
-                    ForEach(ReadingPreferences.Typeface.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    ForEach(ReadingPreferences.Typeface.allCases, id: \.self) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
                 }
                 Slider(value: $style.value.fontSize, in: 12...30, step: 1) {
                     Text("Text size · \(Int(style.value.fontSize)) px")

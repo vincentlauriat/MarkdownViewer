@@ -40,7 +40,7 @@ struct MarkdownDocument: FileDocument {
     }
 
     var formatDescription: String {
-        let endings = usesCRLF ? "CRLF" : (text.contains { $0 == "\r\n" } ? "Mixed" : "LF")
+        let endings = usesCRLF ? "CRLF" : (text.contains { $0 == "\r\n" } ? String(localized: "Mixed") : "LF")
         return (hasBOM ? "UTF-8 BOM" : "UTF-8") + " · " + endings
     }
 

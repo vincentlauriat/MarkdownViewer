@@ -57,6 +57,7 @@ It is a true native macOS document app — multi‑window, multi‑file, dark‑
 | ⚖️ **Conflict comparison** | When a file changes on disk while you have unsaved edits, compare both versions side by side before choosing |
 | 🗑️ **Deleted file warning** | A bar warns when the open file was deleted or moved to the Trash, and offers *Save As…* |
 | 📖 **Reading settings** | Typeface, text size, page width, line spacing, code wrapping and a focus mode |
+| 🌍 **English and French** | Menus, settings and messages follow the system language |
 | 🛡️ **Private previews** | Remote images are blocked until you allow them, for one window or always. Quick Look stays offline |
 
 ## Install
@@ -192,6 +193,7 @@ MarkdownViewer/
 │   │   └── Shared/                     # WebPipeline + PreviewPolicy, shared with Quick Look
 │   └── Resources/
 │       ├── web/                        # index.html + render.js + vendor/
+│       ├── Localizable.xcstrings       # French translation (English is the source)
 │       └── Assets.xcassets/            # AppIcon (macOS .icns + iOS marketing 1024)
 ├── MarkdownViewerQL/
 │   ├── Sources/PreviewViewController.swift   # Quick Look extension (same web pipeline)

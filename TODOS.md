@@ -155,7 +155,7 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] iOS : modification d'un fichier confirmée par Vincent sur son iPhone Duo (2026-12-20)
 - [x] iOS : Split confirmé par Vincent sur son iPhone Duo (2026-12-20)
 - [x] CI : lancer `AdaptiveSplitTests` sur un simulateur iPhone (2026-12-20)
-- [ ] Traduire les textes propres à l'app (« words », « Preview », menus…), aujourd'hui en anglais seulement
+- [x] Traduire les textes propres à l'app en français, sur Mac, iPhone et iPad (`Localizable.xcstrings`)
 - [x] v0.12.0 : mise à jour Sparkle depuis 0.11.1 et Quick Look confirmés par Vincent, lauriat.fr envoyé par FTP (2026-12-20)
 - [x] `release.sh` : retirer la copie `build/…/Release/MarkdownViewer.app` de Launch Services et la supprimer en fin de script ; le 2026-12-20 macOS l'ouvrait à la place de celle d'Applications
 - [x] Proposer MarkdownViewer comme app par défaut des fichiers Markdown (non publié)

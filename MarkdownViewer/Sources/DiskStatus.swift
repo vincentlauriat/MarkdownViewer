@@ -23,8 +23,8 @@ enum DiskStatus: Equatable {
     func message(for name: String) -> String? {
         switch self {
         case .available: return nil
-        case .missing: return "“\(name)” is no longer on disk. Save a copy to keep this text."
-        case .trashed: return "“\(name)” is in the Trash. Changes are still saved there."
+        case .missing: return String(localized: "“\(name)” is no longer on disk. Save a copy to keep this text.")
+        case .trashed: return String(localized: "“\(name)” is in the Trash. Changes are still saved there.")
         }
     }
 }

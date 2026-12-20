@@ -13,10 +13,10 @@ enum RenderTheme: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .auto: "Auto (System)"
-        case .light: "GitHub Light"
-        case .dark: "GitHub Dark"
-        case .sepia: "Sepia"
+        case .auto: String(localized: "Auto (System)")
+        case .light: String(localized: "GitHub Light")
+        case .dark: String(localized: "GitHub Dark")
+        case .sepia: String(localized: "Sepia")
         }
     }
 

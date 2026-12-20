@@ -2,6 +2,9 @@
     'use strict';
 
     const target = document.getElementById('content');
+    const words = /^fr\b/i.test(navigator.language)
+        ? { copy: 'Copier', copied: 'Copié', copyBlock: 'Copier le bloc de code', noDiagram: 'Diagramme indisponible' }
+        : { copy: 'Copy', copied: 'Copied', copyBlock: 'Copy code block', noDiagram: 'Diagram unavailable' };
 
     const md = window.markdownit({
         html: false,
@@ -193,7 +196,7 @@
             try {
                 await mermaid.run({nodes: [el]});
             } catch {
-                el.textContent = 'Diagram unavailable';
+                el.textContent = words.noDiagram;
                 mermaid.mermaidAPI.reset();  // forget the settings of this diagram
             }
         }
@@ -274,9 +277,9 @@
             tools.className = 'code-tools-row';
             tools.textContent = lang;
             const button = document.createElement('a');
-            button.textContent = 'Copy';
+            button.textContent = words.copy;
             button.href = 'mdcopy://code/' + index;
-            button.setAttribute('aria-label', 'Copy code block');
+            button.setAttribute('aria-label', words.copyBlock);
             tools.appendChild(button);
             el.parentNode.before(tools);
             if (window.hljs && lang && hljs.getLanguage(lang) && el.textContent.length < 100000) {
@@ -290,8 +293,8 @@
         const el = target.querySelectorAll('pre > code[data-language]')[index];
         if (!el) return null;
         const button = el.parentElement.previousElementSibling.querySelector('a');
-        button.textContent = 'Copied';
-        setTimeout(() => { button.textContent = 'Copy'; }, 1500);
+        button.textContent = words.copied;
+        setTimeout(() => { button.textContent = words.copy; }, 1500);
         return el.textContent;
     };
 
@@ -344,7 +347,7 @@
                 if (diagrams) await transformMermaid();
             }).catch(() => {
                 if (current === revision) target.querySelectorAll('.mermaid').forEach(el => {
-                    el.textContent = 'Diagram unavailable';
+                    el.textContent = words.noDiagram;
                 });
             });
             return blocked;
