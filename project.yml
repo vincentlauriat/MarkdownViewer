@@ -33,6 +33,7 @@ targets:
     platform: macOS
     sources:
       - path: MarkdownViewer/Sources
+        excludes: ["**/.omc"]
       - path: MarkdownViewer/Resources/web
         type: folder
         buildPhase: resources
@@ -114,6 +115,7 @@ targets:
     platform: iOS
     sources:
       - path: MarkdownViewer/Sources
+        excludes: ["**/.omc"]
       - path: MarkdownViewer/Resources/web
         type: folder
         buildPhase: resources
@@ -123,6 +125,8 @@ targets:
         buildPhase: resources
       - path: MarkdownViewer/Resources/InfoPlist.xcstrings
         buildPhase: resources
+      - path: MarkdownViewer/Resources/PrivacyInfo.xcprivacy
+        buildPhase: resources
     info:
       path: MarkdownViewer/Info-iOS.plist
       properties:
@@ -131,6 +135,8 @@ targets:
         CFBundleVersion: "12"
         # System controls follow the device language even where the app has no translation.
         CFBundleAllowMixedLocalizations: true
+        # Only HTTPS from the system: exempt from export declarations.
+        ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
@@ -184,7 +190,9 @@ targets:
     platform: macOS
     sources:
       - path: MarkdownViewerQL/Sources
+        excludes: ["**/.omc"]
       - path: MarkdownViewer/Sources/Shared
+        excludes: ["**/.omc"]
       - path: MarkdownViewer/Resources/web
         type: folder
         buildPhase: resources

@@ -168,6 +168,8 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] Quick Look : texte brut si WebKit s'arrête ou ne répond plus
 - [x] Aperçu bloqué : taper sans pause repousse le passage au texte brut (le délai repart à chaque modification)
 - [ ] Export PDF : une modification qui bloque la page pendant l'export garde l'ancien processus en vie (`PreviewPDF.write` retient la vue)
+- [x] TestFlight : icône, déclaration de confidentialité et de chiffrement
+- [ ] TestFlight : fiche App Store Connect, signature et premier envoi (accord de Vincent requis)
 - [ ] iOS : un fichier ouvert de l'extérieur alors que l'app est déjà sur son accueil ne s'affiche pas (simulateur iOS 27.2 ; une app `DocumentGroup` minimale fait pareil). À vérifier sur un vrai iPhone
 - [ ] FileWatcher : liens symboliques en chaîne, seul le lien du chemin est surveillé
 - [x] Imprimer ou exporter en PDF pendant un rendu bloqué garde l'ancien processus en vie (l'appel en attente retient la vue)

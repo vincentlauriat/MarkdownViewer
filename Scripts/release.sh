@@ -103,6 +103,9 @@ if [ ! -d "$APP" ]; then
   exit 1
 fi
 
+# Tool state (.omc, .DS_Store…) dropped in a source folder would ship with the app.
+"$ROOT/Scripts/check-bundle.sh" "$APP"
+
 # Sparkle compares <sparkle:version> against the running app's CFBundleVersion
 # (a monotonically increasing build number), NOT against the marketing version.
 # If we put "0.7.0" here while the installed app reports CFBundleVersion="1",
