@@ -2,18 +2,13 @@
 import SwiftUI
 import AppKit
 
-private let readmeRawURL = URL(string: "https://raw.githubusercontent.com/vincentlauriat/MarkdownViewer/main/README.md")!
-private let readmePageURL = URL(string: "https://github.com/vincentlauriat/MarkdownViewer#readme")!
-private let releasesAPIURL = URL(string: "https://api.github.com/repos/vincentlauriat/MarkdownViewer/releases/latest")!
-private let releasesPageURL = URL(string: "https://github.com/vincentlauriat/MarkdownViewer/releases")!
-private let repoPageURL = URL(string: "https://github.com/vincentlauriat/MarkdownViewer")!
-
 private enum LoadPhase {
     case loading
     case loaded
     case failed(String)
 }
 
+#if !APP_STORE
 /// Internal Help window — fetches `README.md` from GitHub raw and renders it in
 /// the existing `WebView` (same Markdown pipeline as document rendering).
 struct HelpWindowView: View {
@@ -23,7 +18,7 @@ struct HelpWindowView: View {
     var body: some View {
         VStack(spacing: 0) {
             mainContent
-            FooterBar(title: "View README on GitHub", url: readmePageURL)
+            FooterBar(title: "View README on GitHub", url: AppLinks.readmePage)
         }
         .frame(minWidth: 640, minHeight: 520)
         .task { await load() }
@@ -49,7 +44,7 @@ struct HelpWindowView: View {
 
     private func load() async {
         do {
-            let (data, _) = try await URLSession.shared.data(from: readmeRawURL)
+            let (data, _) = try await URLSession.shared.data(from: AppLinks.readmeRaw)
             markdown = String(data: data, encoding: .utf8) ?? ""
             phase = .loaded
         } catch {
@@ -67,7 +62,7 @@ struct WhatsNewWindowView: View {
     var body: some View {
         VStack(spacing: 0) {
             mainContent
-            FooterBar(title: "View all releases on GitHub", url: releasesPageURL)
+            FooterBar(title: "View all releases on GitHub", url: AppLinks.releasesPage)
         }
         .frame(minWidth: 640, minHeight: 520)
         .task { await load() }
@@ -106,7 +101,7 @@ struct WhatsNewWindowView: View {
             }
         }
         do {
-            let (data, _) = try await URLSession.shared.data(from: releasesAPIURL)
+            let (data, _) = try await URLSession.shared.data(from: AppLinks.latestReleaseAPI)
             let release = try JSONDecoder().decode(Release.self, from: data)
             let title = release.name ?? release.tagName
             let date = String(release.publishedAt.prefix(10))
@@ -118,6 +113,8 @@ struct WhatsNewWindowView: View {
         }
     }
 }
+
+#endif
 
 /// Custom About window — replaces the SwiftUI default About panel so we can
 /// embed a "View on GitHub" button alongside name / version / copyright.
@@ -141,8 +138,13 @@ struct AboutWindowView: View {
                 .foregroundStyle(.secondary)
                 .font(.callout)
                 .frame(maxWidth: 280)
-            Button("View on GitHub") { NSWorkspace.shared.open(repoPageURL) }
+            #if APP_STORE
+            Button("Visit Website") { NSWorkspace.shared.open(AppLinks.website) }
                 .padding(.top, 4)
+            #else
+            Button("View on GitHub") { NSWorkspace.shared.open(AppLinks.repoPage) }
+                .padding(.top, 4)
+            #endif
             Text("MIT License — © 2026 Vincent Lauriat")
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
@@ -162,6 +164,7 @@ struct AboutWindowView: View {
     }
 }
 
+#if !APP_STORE
 /// Bottom action bar with a single "Open on GitHub" link button.
 private struct FooterBar: View {
     let title: LocalizedStringKey
@@ -177,4 +180,5 @@ private struct FooterBar: View {
         .background(.regularMaterial)
     }
 }
+#endif
 #endif

@@ -174,7 +174,7 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] TestFlight : groupe interne « Interne » créé, builds iOS et Mac 12 dedans
 - [ ] TestFlight : Vincent s'ajoute comme testeur du groupe « Interne » (l'API refuse, 409)
 - [ ] TestFlight Mac : vérifier export PDF, impression et app par défaut dans le build installé
-- [ ] Avant une sortie sur l'App Store : « What's New » et l'aide renvoient vers GitHub, où se trouve le DMG
+- [x] Avant une sortie sur l'App Store : « What's New » et l'aide renvoient vers GitHub, où se trouve le DMG (copie App Store : aide → lauriat.fr, sans « What's New »)
 - [ ] iOS : un fichier ouvert de l'extérieur alors que l'app est déjà sur son accueil ne s'affiche pas (simulateur iOS 27.2 ; une app `DocumentGroup` minimale fait pareil). À vérifier sur un vrai iPhone
 - [ ] FileWatcher : liens symboliques en chaîne, seul le lien du chemin est surveillé
 - [x] Imprimer ou exporter en PDF pendant un rendu bloqué garde l'ancien processus en vie (l'appel en attente retient la vue)
@@ -189,7 +189,7 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] Désactiver `developerExtrasEnabled` (KVC privé) hors Debug — `#if os(macOS) && DEBUG`
 - [x] Supprimer le code mort `ViewMode.cycled()` (aurait d'ailleurs été incorrect sur iPhone : ne filtrait pas Split)
 - [x] Centraliser la couleur dark `#0d1117` côté Swift (`WebPipeline.darkBackground`, commentaire de synchro vers le CSS)
-- [ ] Centraliser les URLs GitHub hardcodées (HelpWindows + release.sh)
+- [x] Centraliser les URLs GitHub hardcodées (HelpWindows + release.sh) : `AppLinks` et `GITHUB_REPO`
 - [x] Remonter les erreurs `evaluateJavaScript` dans `os.Logger` (flush / setTheme / frontmatter, app + QL) + `console.error` dans les catch highlight/mermaid de render.js
 - [x] Retrait du KVC privé `drawsBackground=false` dans le QL (aligné sur le workaround crash : fond opaque via CSS)
 - [x] CI GitHub Actions — `.github/workflows/ci.yml` : build + tests macOS, build iOS Simulator (à valider au premier run sur GitHub)

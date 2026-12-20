@@ -91,6 +91,7 @@ MarkdownViewer/Sources/
 │                                 Soft-wrap-aware: only paragraph starts get a number.
 ├── FindBar.swift               — SwiftUI floating find bar (NSSearchField-like)
 ├── FileWatcher.swift           — DispatchSource-based live reload (macOS only)
+├── AppLinks.swift              — every web address the app opens or fetches
 └── HelpWindows.swift           — internal Help / What's New / About windows
                                   (macOS only). Help & What's New fetch live
                                   from GitHub raw / API and render through the
@@ -221,4 +222,4 @@ MarkdownViewerQL/                — Quick Look preview extension (macOS, v0.8)
 
 ### Mac App Store target
 
-`MarkdownViewerMAS` builds the same sources with the `APP_STORE` condition: App Sandbox, no Sparkle, no crash watchdog. The sandbox opens the document only, so `FolderAccess` asks for its folder when a local image or link is refused, and keeps security-scoped bookmarks. The DMG target is unchanged. Both share one bundle identifier: build them in separate derived data folders.
+`MarkdownViewerMAS` builds the same sources with the `APP_STORE` condition: App Sandbox, no Sparkle, no crash watchdog. The sandbox opens the document only, so `FolderAccess` asks for its folder when a local image or link is refused, and keeps security-scoped bookmarks. The DMG target is unchanged. Both share one bundle identifier: build them in separate derived data folders. The App Store copy never shows GitHub, whose pages offer the DMG and Sparkle updates: Help opens the lauriat.fr page, What's New is left out (the App Store shows release notes), and About links to the website. `AppLinks` holds every address; `Scripts/release.sh` repeats the repository in `GITHUB_REPO`.

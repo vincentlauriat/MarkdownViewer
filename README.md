@@ -189,6 +189,7 @@ MarkdownViewer/
 │   │   ├── PreviewPDF.swift            # Direct PDF export (macOS)
 │   │   ├── PreviewImages.swift         # Local and consented remote images
 │   │   ├── ReadingPreferences.swift    # Reading and privacy settings
+│   │   ├── AppLinks.swift              # Every web address the app opens or fetches
 │   │   ├── HelpWindows.swift           # In-app Help / What's New / About windows (macOS)
 │   │   └── Shared/                     # WebPipeline + PreviewPolicy, shared with Quick Look
 │   └── Resources/
