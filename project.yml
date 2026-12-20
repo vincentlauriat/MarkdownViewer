@@ -53,7 +53,7 @@ targets:
       properties:
         CFBundleDisplayName: MarkdownViewer
         CFBundleShortVersionString: "0.14.0"
-        CFBundleVersion: "12"
+        CFBundleVersion: "13"
         LSMinimumSystemVersion: "13.0"
         NSHighResolutionCapable: true
         NSPrincipalClass: NSApplication
@@ -137,7 +137,7 @@ targets:
       properties:
         CFBundleDisplayName: MarkdownViewer
         CFBundleShortVersionString: "0.14.0"
-        CFBundleVersion: "12"
+        CFBundleVersion: "13"
         LSMinimumSystemVersion: "13.0"
         LSApplicationCategoryType: public.app-category.productivity
         ITSAppUsesNonExemptEncryption: false
@@ -216,7 +216,7 @@ targets:
       properties:
         CFBundleDisplayName: MarkdownViewer
         CFBundleShortVersionString: "0.14.0"
-        CFBundleVersion: "12"
+        CFBundleVersion: "13"
         # System controls follow the device language even where the app has no translation.
         CFBundleAllowMixedLocalizations: true
         # Only HTTPS from the system: exempt from export declarations.
@@ -284,7 +284,7 @@ targets:
       path: MarkdownViewerQL/Info.plist
       properties:
         CFBundleDisplayName: MarkdownViewer Quick Look
-        CFBundleVersion: "12"
+        CFBundleVersion: "13"
         CFBundleShortVersionString: "0.14.0"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.quicklook.preview
