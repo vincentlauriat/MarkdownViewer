@@ -2,7 +2,9 @@ import SwiftUI
 
 #if os(macOS)
 import AppKit
+#if !APP_STORE
 import Sparkle
+#endif
 #endif
 
 @main
@@ -13,6 +15,7 @@ struct MarkdownViewerApp: App {
     private let crashRecovery = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil
         ? CrashRecovery() : nil
 
+    #if !APP_STORE
     private let updaterController: SPUStandardUpdaterController = {
         let controller = SPUStandardUpdaterController(
             startingUpdater: true,
@@ -27,6 +30,7 @@ struct MarkdownViewerApp: App {
         controller.updater.automaticallyDownloadsUpdates = false
         return controller
     }()
+    #endif
     #endif
 
     var body: some Scene {
@@ -53,11 +57,13 @@ struct MarkdownViewerApp: App {
             CommandGroup(replacing: .appInfo) {
                 AboutMenuButton()
             }
+            #if !APP_STORE
             CommandGroup(after: .appInfo) {
                 Button("Check for Updates…") {
                     updaterController.checkForUpdates(nil)
                 }
             }
+            #endif
             CommandGroup(replacing: .help) {
                 HelpMenuButton()
                 WhatsNewMenuButton()
@@ -227,7 +233,9 @@ extension Notification.Name {
     static let remoteImagesDetected = Notification.Name("MarkdownViewer.remoteImagesDetected")
     static let openRelativeDocument = Notification.Name("MarkdownViewer.openRelativeDocument")
     static let previewSimplified = Notification.Name("MarkdownViewer.previewSimplified")
+    static let refreshPreview = Notification.Name("MarkdownViewer.refreshPreview")
     static let retryPreview = Notification.Name("MarkdownViewer.retryPreview")
+    static let localFileBlocked = Notification.Name("MarkdownViewer.localFileBlocked")
     static let linkBlocked = Notification.Name("MarkdownViewer.linkBlocked")
     static let documentMoved = Notification.Name("MarkdownViewer.documentMoved")
     static let diskChanged = Notification.Name("MarkdownViewer.diskChanged")

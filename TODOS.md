@@ -139,7 +139,7 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] Vérifier à la main la réouverture des documents (« Open Selected ») et « Save a Copy… » après un arrêt forcé
 - [x] La barre de recherche recouvre les boutons des bandeaux (images distantes, fichier supprimé)
 - [x] FileWatcher : un lien symbolique parent redirigé pendant l'attente n'est pas détecté
-- [ ] FileWatcher : le retour d'un fichier dans un dossier illisible n'est pas détecté (limite système ; ⌘R actualise)
+- [x] FileWatcher : le retour d'un fichier dans un dossier illisible est détecté (vérification toutes les 2 s)
 - [x] Brouillons : une session qui disparaît pendant le listage ne doit pas l'interrompre ; distinguer une erreur de lecture passagère d'un brouillon endommagé
 
 ## v0.11.0 à v0.12.0 (2026-12-19) — suites
@@ -169,7 +169,9 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] Aperçu bloqué : taper sans pause repousse le passage au texte brut (le délai repart à chaque modification)
 - [ ] Export PDF : une modification qui bloque la page pendant l'export garde l'ancien processus en vie (`PreviewPDF.write` retient la vue)
 - [x] TestFlight : icône, déclaration de confidentialité et de chiffrement
-- [ ] TestFlight : fiche App Store Connect, signature et premier envoi (accord de Vincent requis)
+- [x] TestFlight iPhone/iPad : fiche App Store Connect et premier envoi (0.14.0 build 12, validé par Apple)
+- [ ] TestFlight Mac : cible `MarkdownViewerMAS` (bac à sable, sans Sparkle) ; dossier autorisé, lien local et retour d'un fichier supprimé vérifiés à l'écran ; reste impression, export PDF, app par défaut, puis envoi
+- [ ] Avant une sortie sur l'App Store : « What's New » et l'aide renvoient vers GitHub, où se trouve le DMG
 - [ ] iOS : un fichier ouvert de l'extérieur alors que l'app est déjà sur son accueil ne s'affiche pas (simulateur iOS 27.2 ; une app `DocumentGroup` minimale fait pareil). À vérifier sur un vrai iPhone
 - [ ] FileWatcher : liens symboliques en chaîne, seul le lien du chemin est surveillé
 - [x] Imprimer ou exporter en PDF pendant un rendu bloqué garde l'ancien processus en vie (l'appel en attente retient la vue)
