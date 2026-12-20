@@ -300,6 +300,14 @@ mv -f "$STAGING_DIR/appcast.xml" "$ROOT/appcast.xml"
 
 DMG_SIZE=$(ls -lh "$RELEASE_DMG" | awk '{print $5}')
 echo ""
+# Launch Services would open this build instead of the app in /Applications.
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$APP" || true
+if pgrep -f "${APP:?}/Contents/MacOS" >/dev/null; then
+  echo "⚠️  $APP is running: quit it, then delete it."
+else
+  rm -r "${APP:?}"
+fi
+
 echo "✅ Built, signed, notarized, stapled and Sparkle-signed: $RELEASE_DMG ($DMG_SIZE)"
 echo "✅ appcast.xml written for v$VERSION"
 echo ""

@@ -149,6 +149,7 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] Formules : markdown-it retirait des `\` avant KaTeX (`\\` des matrices et `\,` perdus) ; extraire les formules avant l'analyse Markdown
 - [ ] CI : rendre `testExternalSaveUpdatesOnlyItsDocumentWindow` insensible au verrou du cache Metal (`flock` dans `MTLCompilerFSCache`, machines GitHub)
 - [x] v0.12.0 : mise à jour Sparkle depuis 0.11.1 et Quick Look confirmés par Vincent, lauriat.fr envoyé par FTP (2026-12-20)
+- [x] `release.sh` : retirer la copie `build/…/Release/MarkdownViewer.app` de Launch Services et la supprimer en fin de script ; le 2026-12-20 macOS l'ouvrait à la place de celle d'Applications
 - [x] Proposer MarkdownViewer comme app par défaut des fichiers Markdown (non publié)
 - [x] Mermaid 11.17.2 (DOMPurify 3.4.12 inclus, avis restants non applicables)
 - [ ] Mermaid 13 : réécriture sans nettoyage HTML, sortie le 2026-12-16 ; à réévaluer quand elle aura mûri
