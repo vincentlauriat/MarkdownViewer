@@ -302,6 +302,7 @@ See the [approved roadmap (French)](ROADMAP.md) for v0.11 through v1.0, includin
 - [x] **Document safety, private previews, reading settings (v0.11)** — conflict comparison, recoverable drafts, deleted file warning, blocked remote images, focus mode, working Quick Look extension
 - [x] **Reliable previews (v0.12)** — plain text when a document blocks the preview, Mermaid 11, one broken diagram no longer hides the others, weekly dependency audit
 - [x] **Default app (v0.13)** — offers to open your Markdown files with MarkdownViewer when another app does
+- [x] **French (v0.14)** — menus, settings and messages in French on Mac, iPhone and iPad
 - [ ] **Floating table of contents** — for long docs
 
 ## Contributing
