@@ -110,7 +110,7 @@ struct WhatsNewWindowView: View {
             let release = try JSONDecoder().decode(Release.self, from: data)
             let title = release.name ?? release.tagName
             let date = String(release.publishedAt.prefix(10))
-            let body = (release.body?.isEmpty == false) ? release.body! : "_(no notes for this release)_"
+            let body = (release.body?.isEmpty == false) ? release.body! : String(localized: "_(no notes for this release)_")
             markdown = "# \(title)\n\n_\(date)_\n\n\(body)"
             phase = .loaded
         } catch {
@@ -164,7 +164,7 @@ struct AboutWindowView: View {
 
 /// Bottom action bar with a single "Open on GitHub" link button.
 private struct FooterBar: View {
-    let title: String
+    let title: LocalizedStringKey
     let url: URL
 
     var body: some View {

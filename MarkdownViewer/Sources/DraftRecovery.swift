@@ -112,7 +112,7 @@ struct DraftStore {
             let files = try pending()
             if files.isEmpty && !automatic {
                 let alert = NSAlert()
-                alert.messageText = "No drafts to recover"
+                alert.messageText = String(localized: "No drafts to recover")
                 alert.runModal()
             }
             for file in files {
@@ -131,7 +131,7 @@ struct DraftStore {
                     case .save:
                         guard let draft else { continue }
                         let panel = NSSavePanel()
-                        panel.nameFieldStringValue = "Recovered " + draft.name
+                        panel.nameFieldStringValue = String(localized: "Recovered \(draft.name)")
                         if panel.runModal() == .OK, let url = panel.url {
                             try recover(file, to: url)
                         }
@@ -152,16 +152,16 @@ struct DraftStore {
         let alert = NSAlert()
         var choices: [Choice] = [.later, .delete]
         if let draft {
-            alert.messageText = "Recover \(draft.name)?"
-            alert.informativeText = "Save a separate copy, or choose Later to be asked again next time. The original will stay unchanged."
-            alert.addButton(withTitle: "Save a Copy…")
+            alert.messageText = String(localized: "Recover \(draft.name)?")
+            alert.informativeText = String(localized: "Save a separate copy, or choose Later to be asked again next time. The original will stay unchanged.")
+            alert.addButton(withTitle: String(localized: "Save a Copy…"))
             choices.insert(.save, at: 0)
         } else {
-            alert.messageText = "A recovery draft cannot be read"
-            alert.informativeText = "Delete it, or choose Later to be asked again next time."
+            alert.messageText = String(localized: "A recovery draft cannot be read")
+            alert.informativeText = String(localized: "Delete it, or choose Later to be asked again next time.")
         }
-        alert.addButton(withTitle: "Later")
-        alert.addButton(withTitle: "Delete Draft").hasDestructiveAction = true
+        alert.addButton(withTitle: String(localized: "Later"))
+        alert.addButton(withTitle: String(localized: "Delete Draft")).hasDestructiveAction = true
         let index = alert.runModal().rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
         return choices.indices.contains(index) ? choices[index] : .later
     }
@@ -187,7 +187,7 @@ final class DraftWriter: ObservableObject {
     }
 
     func edit(_ document: MarkdownDocument, url: URL?) {
-        latest = (document, url?.lastPathComponent ?? "Untitled.md")
+        latest = (document, url?.lastPathComponent ?? String(localized: "Untitled") + ".md")
         guard timer == nil else { return }
         timer = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 400_000_000)

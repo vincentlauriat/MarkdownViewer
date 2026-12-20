@@ -525,7 +525,7 @@ extension WebView {
             guard let webView, isActiveWebView() else { return }
             let panel = NSSavePanel()
             panel.allowedContentTypes = [.pdf]
-            let base = webView.window?.representedURL?.deletingPathExtension().lastPathComponent ?? "Untitled"
+            let base = webView.window?.representedURL?.deletingPathExtension().lastPathComponent ?? String(localized: "Untitled")
             panel.nameFieldStringValue = base + ".pdf"
             panel.canCreateDirectories = true
             guard panel.runModal() == .OK, let url = panel.url else { return }

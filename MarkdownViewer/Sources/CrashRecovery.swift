@@ -65,8 +65,8 @@ final class CrashRecovery {
             DraftStore.current.offerRecovery(automatic: true)
             if let previous, !previous.documents.isEmpty {
                 let alert = NSAlert()
-                alert.messageText = safeMode ? "Repeated interruptions" : "Restore your previous session?"
-                alert.informativeText = "Select the files to reopen. Leave a file unchecked if it may have caused the interruption."
+                alert.messageText = safeMode ? String(localized: "Repeated interruptions") : String(localized: "Restore your previous session?")
+                alert.informativeText = String(localized: "Select the files to reopen. Leave a file unchecked if it may have caused the interruption.")
                 let choices = previous.documents.map { url in
                     let button = NSButton(checkboxWithTitle: url.lastPathComponent, target: nil, action: nil)
                     button.toolTip = url.path
@@ -82,8 +82,8 @@ final class CrashRecovery {
                 scroll.documentView = stack
                 scroll.hasVerticalScroller = true
                 alert.accessoryView = scroll
-                alert.addButton(withTitle: "Open Selected")
-                alert.addButton(withTitle: "Start Without Documents")
+                alert.addButton(withTitle: String(localized: "Open Selected"))
+                alert.addButton(withTitle: String(localized: "Start Without Documents"))
                 guard alert.runModal() == .alertFirstButtonReturn else {
                     self?.awaiting = []
                     self?.refreshMarker()

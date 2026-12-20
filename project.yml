@@ -22,6 +22,7 @@ settings:
     CODE_SIGN_IDENTITY: "-"
     ENABLE_HARDENED_RUNTIME: NO
     ENABLE_USER_SCRIPT_SANDBOXING: NO
+    SWIFT_EMIT_LOC_STRINGS: YES
     SWIFT_STRICT_CONCURRENCY: minimal
     MACOSX_DEPLOYMENT_TARGET: "13.0"
     IPHONEOS_DEPLOYMENT_TARGET: "16.0"
@@ -37,6 +38,10 @@ targets:
         buildPhase: resources
       - path: MarkdownViewer/Resources/Assets.xcassets
         buildPhase: resources
+      - path: MarkdownViewer/Resources/Localizable.xcstrings
+        buildPhase: resources
+      - path: MarkdownViewer/Resources/InfoPlist.xcstrings
+        buildPhase: resources
     dependencies:
       - package: Sparkle
       - target: MarkdownViewerQL
@@ -46,8 +51,8 @@ targets:
       path: MarkdownViewer/Info.plist
       properties:
         CFBundleDisplayName: MarkdownViewer
-        CFBundleShortVersionString: "0.13.0"
-        CFBundleVersion: "11"
+        CFBundleShortVersionString: "0.14.0"
+        CFBundleVersion: "12"
         LSMinimumSystemVersion: "13.0"
         NSHighResolutionCapable: true
         NSPrincipalClass: NSApplication
@@ -86,8 +91,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.vincent.MarkdownViewer
         PRODUCT_NAME: MarkdownViewer
-        MARKETING_VERSION: "0.13.0"
-        CURRENT_PROJECT_VERSION: "11"
+        MARKETING_VERSION: "0.14.0"
+        CURRENT_PROJECT_VERSION: "12"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         COMBINE_HIDPI_IMAGES: YES
@@ -114,13 +119,17 @@ targets:
         buildPhase: resources
       - path: MarkdownViewer/Resources/Assets.xcassets
         buildPhase: resources
+      - path: MarkdownViewer/Resources/Localizable.xcstrings
+        buildPhase: resources
+      - path: MarkdownViewer/Resources/InfoPlist.xcstrings
+        buildPhase: resources
     info:
       path: MarkdownViewer/Info-iOS.plist
       properties:
         CFBundleDisplayName: MarkdownViewer
-        CFBundleShortVersionString: "0.13.0"
-        CFBundleVersion: "11"
-        # The app has no translations; without this, system controls stay in English too.
+        CFBundleShortVersionString: "0.14.0"
+        CFBundleVersion: "12"
+        # System controls follow the device language even where the app has no translation.
         CFBundleAllowMixedLocalizations: true
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
@@ -162,8 +171,8 @@ targets:
         MDVIEWER_IOS_ID: com.vincent.MarkdownViewer
         PRODUCT_BUNDLE_IDENTIFIER: "$(MDVIEWER_IOS_ID)"
         PRODUCT_NAME: MarkdownViewer
-        MARKETING_VERSION: "0.13.0"
-        CURRENT_PROJECT_VERSION: "11"
+        MARKETING_VERSION: "0.14.0"
+        CURRENT_PROJECT_VERSION: "12"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         TARGETED_DEVICE_FAMILY: "1,2"   # iPhone + iPad
@@ -183,8 +192,8 @@ targets:
       path: MarkdownViewerQL/Info.plist
       properties:
         CFBundleDisplayName: MarkdownViewer Quick Look
-        CFBundleVersion: "11"
-        CFBundleShortVersionString: "0.13.0"
+        CFBundleVersion: "12"
+        CFBundleShortVersionString: "0.14.0"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.quicklook.preview
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).PreviewViewController
@@ -236,6 +245,8 @@ schemes:
       config: Debug
     test:
       config: Debug
+      language: en
+      region: US
       targets:
         - MarkdownViewerTests
     archive:
@@ -249,6 +260,8 @@ schemes:
       config: Debug
     test:
       config: Debug
+      language: en
+      region: US
       targets:
         - MarkdownViewerIOSTests
     archive:

@@ -155,7 +155,7 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] iOS : modification d'un fichier confirmée par Vincent sur son iPhone Duo (2026-12-20)
 - [x] iOS : Split confirmé par Vincent sur son iPhone Duo (2026-12-20)
 - [x] CI : lancer `AdaptiveSplitTests` sur un simulateur iPhone (2026-12-20)
-- [ ] Traduire les textes propres à l'app (« words », « Preview », menus…), aujourd'hui en anglais seulement
+- [x] Traduire les textes propres à l'app en français, sur Mac, iPhone et iPad (`Localizable.xcstrings`)
 - [x] v0.12.0 : mise à jour Sparkle depuis 0.11.1 et Quick Look confirmés par Vincent, lauriat.fr envoyé par FTP (2026-12-20)
 - [x] `release.sh` : retirer la copie `build/…/Release/MarkdownViewer.app` de Launch Services et la supprimer en fin de script ; le 2026-12-20 macOS l'ouvrait à la place de celle d'Applications
 - [x] Proposer MarkdownViewer comme app par défaut des fichiers Markdown (non publié)
@@ -168,6 +168,7 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] Quick Look : texte brut si WebKit s'arrête ou ne répond plus
 - [x] Aperçu bloqué : taper sans pause repousse le passage au texte brut (le délai repart à chaque modification)
 - [ ] Export PDF : une modification qui bloque la page pendant l'export garde l'ancien processus en vie (`PreviewPDF.write` retient la vue)
+- [ ] iOS : un fichier ouvert de l'extérieur alors que l'app est déjà sur son accueil ne s'affiche pas (simulateur iOS 27.2 ; une app `DocumentGroup` minimale fait pareil). À vérifier sur un vrai iPhone
 - [ ] FileWatcher : liens symboliques en chaîne, seul le lien du chemin est surveillé
 - [x] Imprimer ou exporter en PDF pendant un rendu bloqué garde l'ancien processus en vie (l'appel en attente retient la vue)
 - [x] Interrompre un rendu qui ne se termine pas (remplacer la WKWebView bloquée)
