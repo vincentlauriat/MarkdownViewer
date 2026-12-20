@@ -92,8 +92,9 @@ class PreviewViewController: NSViewController, QLPreviewingController, WKNavigat
         // Not awaited: a suspended call would keep a blocked page alive.
         webView.callAsyncJavaScript(
             "window.renderMarkdown(input); await window.renderReady", arguments: ["input": markdown], in: nil, in: .page
-        ) { [weak self] result in
-            guard let self, self.markdown == markdown, self.webView != nil else { return }
+        ) { [weak self, weak webView] result in
+            // The answer may come late, from the page of an earlier file.
+            guard let self, let webView, self.webView === webView, self.markdown == markdown else { return }
             if case .failure(let error) = result {
                 log.error("renderMarkdown failed: \(error.localizedDescription, privacy: .private)")
                 self.showPlainText()

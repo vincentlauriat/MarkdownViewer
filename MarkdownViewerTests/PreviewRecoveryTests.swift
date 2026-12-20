@@ -91,6 +91,7 @@ final class PreviewRecoveryTests: XCTestCase {
             (view as? WKWebView) ?? view.subviews.lazy.compactMap(find).first
         }
         weak var blocked: WKWebView?
+        var waiting = true
         var pid: pid_t = 0
         do {
             let web = try XCTUnwrap(find(host))
@@ -102,22 +103,29 @@ final class PreviewRecoveryTests: XCTestCase {
             blocked = web
         }
         guard pid > 1 else { throw CocoaError(.featureUnsupported) }
-        host.rootView = MarkdownViewer.WebView(markdown: "# Blocks", zoom: 1.5, commands: commands)
-        for _ in 0..<200 where find(host) === blocked || find(host) == nil {
+        // Keep typing, with pauses long enough for each edit to reach the page.
+        var edits = 0
+        for step in 0..<200 where edits == 0 || find(host) === blocked || find(host) == nil {
+            if step % 6 == 0 {
+                edits += 1
+                host.rootView = MarkdownViewer.WebView(markdown: "# Blocks \(edits)", zoom: 1.5, commands: commands)
+            }
+            if step == 12 { blocked?.whenPreviewReady { _ in waiting = false } }
             try await Task.sleep(nanoseconds: 50_000_000)
         }
         let web = try XCTUnwrap(find(host))
         XCTAssertFalse(web === blocked)
-        var ok = await wait(for: web, "document.querySelector('pre')?.textContent === '# Blocks'")
+        var ok = await wait(for: web, "document.querySelector('pre')?.textContent === '# Blocks \(edits)'")
         XCTAssertTrue(ok, "The text stays readable")
         XCTAssertEqual(web.pageZoom, 1.5)
         XCTAssertEqual(web.frame, host.bounds)
         for _ in 0..<100 where kill(pid, 0) == 0 { try await Task.sleep(nanoseconds: 50_000_000) }
         XCTAssertNotEqual(kill(pid, 0), 0, "The blocked process is gone")
+        XCTAssertFalse(waiting, "A pending print is told")
         XCTAssertEqual(reports.last, true, "The answer of the old page does not hide the bar")
 
         commands.post(name: .retryPreview, object: nil)
-        ok = await wait(for: web, "document.querySelector('h1')?.textContent === 'Blocks'")
+        ok = await wait(for: web, "document.querySelector('h1')?.textContent === 'Blocks \(edits)'")
         XCTAssertTrue(ok)
     }
 }

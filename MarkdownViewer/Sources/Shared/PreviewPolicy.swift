@@ -39,7 +39,15 @@ enum PreviewPolicy {
 
 extension WKWebView {
     @MainActor func waitForPreview(includingImages: Bool = false) async throws {
-        let ready = try await callAsyncJavaScript("""
+        try await withCheckedThrowingContinuation { next in
+            whenPreviewReady(includingImages: includingImages) { next.resume(with: $0) }
+        }
+    }
+
+    /// Does not retain the view while waiting: releasing it is the only way to stop a blocked page.
+    @MainActor func whenPreviewReady(includingImages: Bool = false,
+                                     _ done: @escaping @MainActor (Result<Void, Error>) -> Void) {
+        callAsyncJavaScript("""
             const active = window.renderReady;
             if (!active) return false;
             const complete = async () => {
@@ -55,7 +63,8 @@ extension WKWebView {
                 return window.renderReady === active;
             };
             return await Promise.race([complete(), new Promise(resolve => setTimeout(() => resolve(false), 15000))]);
-            """, arguments: ["images": includingImages], in: nil, contentWorld: .page) as? Bool
-        guard ready == true else { throw CocoaError(.fileReadUnknown) }
+            """, arguments: ["images": includingImages], in: nil, in: .page) { result in
+            done(result.flatMap { $0 as? Bool == true ? .success(()) : .failure(CocoaError(.fileReadUnknown)) })
+        }
     }
 }

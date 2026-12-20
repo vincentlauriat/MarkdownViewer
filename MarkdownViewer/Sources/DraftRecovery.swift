@@ -81,15 +81,15 @@ struct DraftStore {
         var files: [URL] = []
         for folder in try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) {
             guard let owner = UUID(uuidString: folder.lastPathComponent), owner != session,
-                  try folder.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]).isDirectory == true,
-                  try folder.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink != true,
+                  // One unreadable or vanished session must not hide the drafts of the others.
+                  let kind = try? folder.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+                  kind.isDirectory == true, kind.isSymbolicLink != true,
                   !Self.isLive(folder) else { continue }
-            // One unreadable session must not hide the drafts of the others.
             let contents = (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
             for url in contents {
                 guard url.pathExtension == "draft",
                       UUID(uuidString: url.deletingPathExtension().lastPathComponent) != nil,
-                      try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { continue }
+                      (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true else { continue }
                 files.append(url)
             }
         }
@@ -117,7 +117,14 @@ struct DraftStore {
             }
             for file in files {
                 do {
-                    let draft = try? read(file)
+                    let draft: Snapshot?
+                    do { draft = try read(file) } catch is DecodingError {
+                        draft = nil  // damaged
+                    } catch {
+                        // It may be readable next time: keep it, and never offer to delete it.
+                        if !automatic { NSApp.presentError(error) }
+                        continue
+                    }
                     switch ask(draft) {
                     case .save:
                         guard let draft else { continue }

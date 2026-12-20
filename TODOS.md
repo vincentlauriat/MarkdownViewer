@@ -137,10 +137,10 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] Après « Keep My Edits », macOS affiche sa propre feuille « Save Anyway / Revert » à l'enregistrement automatique suivant : conservée (décision du 2026-12-19)
 - [x] Arrêt forcé réel sur une instance isolée : marqueur, dossier personnel temporaire et proposition du brouillon vérifiés
 - [x] Vérifier à la main la réouverture des documents (« Open Selected ») et « Save a Copy… » après un arrêt forcé
-- [ ] La barre de recherche recouvre les boutons des bandeaux (images distantes, fichier supprimé)
-- [ ] FileWatcher : un lien symbolique parent redirigé pendant l'attente n'est pas détecté
+- [x] La barre de recherche recouvre les boutons des bandeaux (images distantes, fichier supprimé)
+- [x] FileWatcher : un lien symbolique parent redirigé pendant l'attente n'est pas détecté
 - [ ] FileWatcher : le retour d'un fichier dans un dossier illisible n'est pas détecté (limite système ; ⌘R actualise)
-- [ ] Brouillons : une session qui disparaît pendant le listage ne doit pas l'interrompre ; distinguer une erreur de lecture passagère d'un brouillon endommagé
+- [x] Brouillons : une session qui disparaît pendant le listage ne doit pas l'interrompre ; distinguer une erreur de lecture passagère d'un brouillon endommagé
 
 ## v0.11.0 à v0.12.0 (2026-12-19) — suites
 
@@ -153,7 +153,7 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [-] iOS : écran blanc au retour à l'aperçu, vu seulement en Debug sur simulateur ; Vincent ne le voit pas sur son iPhone Duo (2026-12-20)
 - [x] iOS : boutons du système (« Create Document », « Rename ») dans la langue de l'appareil (2026-12-20)
 - [x] iOS : modification d'un fichier confirmée par Vincent sur son iPhone Duo (2026-12-20)
-- [ ] iOS : essayer Split sur l'iPhone Duo réel déplié
+- [x] iOS : Split confirmé par Vincent sur son iPhone Duo (2026-12-20)
 - [x] CI : lancer `AdaptiveSplitTests` sur un simulateur iPhone (2026-12-20)
 - [ ] Traduire les textes propres à l'app (« words », « Preview », menus…), aujourd'hui en anglais seulement
 - [x] v0.12.0 : mise à jour Sparkle depuis 0.11.1 et Quick Look confirmés par Vincent, lauriat.fr envoyé par FTP (2026-12-20)
@@ -164,10 +164,10 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] Mermaid : une couleur invalide casse tous les diagrammes jusqu'au rechargement (appeler `mermaid.mermaidAPI.reset()` après un échec)
 - [x] Mermaid : un libellé en `position:fixed` peut dessiner hors de son diagramme (`contain: paint` sur `.mermaid`)
 - [x] Mermaid : texte de `treeView` presque illisible en thème sombre
-- [ ] Quick Look : l'erreur tardive d'une ancienne page pourrait toucher la nouvelle (comparer aussi la vue web)
+- [x] Quick Look : l'erreur tardive d'une ancienne page pourrait toucher la nouvelle (comparer aussi la vue web)
 - [x] Quick Look : texte brut si WebKit s'arrête ou ne répond plus
-- [ ] Aperçu bloqué : taper sans pause repousse le passage au texte brut (le délai repart à chaque modification)
-- [ ] Imprimer ou exporter en PDF pendant un rendu bloqué garde l'ancien processus en vie (l'appel en attente retient la vue)
+- [x] Aperçu bloqué : taper sans pause repousse le passage au texte brut (le délai repart à chaque modification)
+- [x] Imprimer ou exporter en PDF pendant un rendu bloqué garde l'ancien processus en vie (l'appel en attente retient la vue)
 - [x] Interrompre un rendu qui ne se termine pas (remplacer la WKWebView bloquée)
 - [ ] lauriat.fr : compléter la page MarkdownViewer (marché, concurrents, gains, description technique)
 
