@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import Combine
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -11,11 +12,13 @@ final class DefaultApp: ObservableObject {
 
     @Published private(set) var isDefault = true
     @Published private(set) var failed = false
+    @Published private(set) var isWorking = false
 
     /// A copy on a disk image or in a translocated folder disappears later:
     /// macOS must not be told to open files with it.
     let isInstalled: Bool
 
+    private var activation: AnyCancellable?
     private let appURL: URL
     private let identifier: String?
     private let handler: (UTType) -> String?
@@ -36,6 +39,10 @@ final class DefaultApp: ObservableObject {
         let path = appURL.path
         isInstalled = !path.hasPrefix("/Volumes/") && !path.contains("/AppTranslocation/")
         refresh()
+        // One observer for every window and Settings: the choice can change in Finder.
+        activation = NotificationCenter.default
+            .publisher(for: NSApplication.didBecomeActiveNotification)
+            .sink { [weak self] _ in self?.refresh() }
     }
 
     /// The types macOS gives to .md and .markdown files on this Mac. Another app
@@ -52,15 +59,25 @@ final class DefaultApp: ObservableObject {
     }
 
     func makeDefault() async {
-        guard isInstalled else { return }
+        // macOS may ask for consent: ignore clicks until it answers.
+        guard isInstalled, !isWorking else { return }
+        isWorking = true
+        defer { isWorking = false }
         failed = false
         var cancelled = false
+        var refused = false
         for type in Self.types where handler(type) != identifier {
             do { try await assign(appURL, type) } catch {
+                refused = true
                 cancelled = cancelled || (error as? CocoaError)?.code == .userCancelled
             }
         }
         refresh()
+        if !isDefault && !refused {
+            // Launch Services may need a moment to report an accepted change.
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            refresh()
+        }
         failed = !isDefault && !cancelled
     }
 }
@@ -73,28 +90,36 @@ struct DefaultAppBar: View {
     var body: some View {
         Group {
             if !app.isDefault && app.isInstalled && !dismissed && !Self.testing {
-                HStack {
-                    Image(systemName: "doc.badge.gearshape")
-                    Text(app.failed ? DefaultAppSettings.failure
-                         : "MarkdownViewer is not your default app for Markdown files.")
-                        .font(.caption)
-                    Spacer()
-                    Button("Don't Ask Again") { dismissed = true }
-                        .help("You can still change this later in Settings.")
-                    Button("Set as Default") { Task { await app.makeDefault() } }
+                ViewThatFits(in: .horizontal) {
+                    HStack { message; Spacer(); buttons }
+                    VStack(alignment: .leading) {
+                        message.fixedSize(horizontal: false, vertical: true)
+                        HStack { Spacer(); buttons }
+                    }
                 }
                 .padding(8)
                 .background(.bar)
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            app.refresh()
-        }
+    }
+
+    private var message: some View {
+        Label(app.failed ? DefaultAppSettings.failure
+              : "MarkdownViewer is not your default app for Markdown files.",
+              systemImage: "doc.badge.gearshape")
+            .font(.caption)
+    }
+
+    @ViewBuilder private var buttons: some View {
+        Button("Don't Ask Again") { dismissed = true }
+            .help("You can still change this later in Settings.")
+        Button("Set as Default") { Task { await app.makeDefault() } }
+            .disabled(app.isWorking)
     }
 }
 
 struct DefaultAppSettings: View {
-    static let failure = "macOS did not change the default app. In Finder, select a .md file, choose Get Info, then Open with."
+    static let failure = "macOS did not change the default app. In Finder, select a .md file and choose Get Info. Pick MarkdownViewer under Open with, then click Change All."
     @ObservedObject private var app = DefaultApp.shared
 
     var body: some View {
@@ -106,7 +131,7 @@ struct DefaultAppSettings: View {
                     Text("Another app opens your Markdown files.")
                     Spacer()
                     Button("Set as Default") { Task { await app.makeDefault() } }
-                        .disabled(!app.isInstalled)
+                        .disabled(!app.isInstalled || app.isWorking)
                 }
             }
         } header: {

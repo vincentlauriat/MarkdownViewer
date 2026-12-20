@@ -67,6 +67,27 @@ final class DefaultAppTests: XCTestCase {
         XCTAssertFalse(cancelled.isDefault)
     }
 
+    func testSecondClickIsIgnoredWhileMacOSAsks() async {
+        var answer: CheckedContinuation<Void, Never>?
+        let asked = expectation(description: "first request")
+        let app = DefaultApp(appURL: installed, identifier: "com.example.viewer",
+                             handler: { _ in self.owner },
+                             assign: { url, _ in
+                                 self.assigned.append(url)
+                                 await withCheckedContinuation { answer = $0; asked.fulfill() }
+                                 self.owner = "com.example.viewer"
+                             })
+        let first = Task { await app.makeDefault() }
+        await fulfillment(of: [asked], timeout: 2)
+        XCTAssertTrue(app.isWorking)
+        await app.makeDefault()
+        XCTAssertEqual(assigned.count, 1)
+        answer?.resume()
+        await first.value
+        XCTAssertFalse(app.isWorking)
+        XCTAssertTrue(app.isDefault)
+    }
+
     func testTemporaryCopyIsNeverRegistered() async {
         for path in ["/Volumes/MarkdownViewer/MarkdownViewer.app",
                      "/private/var/folders/x/AppTranslocation/y/d/MarkdownViewer.app"] {
