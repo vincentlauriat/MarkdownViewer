@@ -97,6 +97,7 @@ struct ContentView: View {
                 content
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(backgroundColor)
+                    .overlay(alignment: .top) { findBar }
                     #if os(iOS)
                     .onGeometryChange(for: SplitFrames?.self) { proxy in
                         SplitFrames.measure(proxy, largeText: typeSize.isAccessibilitySize)
@@ -117,22 +118,6 @@ struct ContentView: View {
             #if os(macOS)
             .frame(minWidth: 320, minHeight: 320)
             #endif
-
-            if showFind && effectiveMode != .code {
-                FindBar(
-                    query: $findQuery,
-                    onClose: {
-                        showFind = false
-                        findQuery = ""
-                    },
-                    onSubmit: { forward in
-                        post(.findRequest, userInfo: ["query": findQuery, "forward": forward])
-                    }
-                )
-                .frame(maxWidth: 420)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .transition(.move(edge: .top).combined(with: .opacity))
-            }
         }
         .animation(.easeInOut(duration: 0.15), value: showFind)
         .toolbar { toolbarContent }
@@ -152,6 +137,26 @@ struct ContentView: View {
                   !Task.isCancelled else { return }
             guard document.revision == revision else { return }
             analyzed = (revision, result)
+        }
+    }
+
+    /// Over the document only: the bars above keep their buttons reachable.
+    @ViewBuilder
+    private var findBar: some View {
+        if showFind && effectiveMode != .code {
+            FindBar(
+                query: $findQuery,
+                onClose: {
+                    showFind = false
+                    findQuery = ""
+                },
+                onSubmit: { forward in
+                    post(.findRequest, userInfo: ["query": findQuery, "forward": forward])
+                }
+            )
+            .frame(maxWidth: 420)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .transition(.move(edge: .top).combined(with: .opacity))
         }
     }
 

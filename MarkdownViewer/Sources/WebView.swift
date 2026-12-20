@@ -138,6 +138,11 @@ extension WebView {
         /// How long the page may stay blocked by one render. Shortened by the tests.
         static var renderLimit: TimeInterval = 15
         private var watchdog: Task<Void, Never>?
+        private var lastRender: RenderState?
+        #if os(iOS)
+        private var interrupted = false
+        private var backgroundToken: NSObjectProtocol?
+        #endif
         private(set) var documentMarkdown: String = ""
         let images = PreviewImages()
         private var documentURL: URL?
@@ -205,36 +210,50 @@ extension WebView {
 
         /// A blocked page answers nothing, not even its own timers. Only releasing
         /// its view stops the process, so use a new view and go straight to plain text.
-        private func watch(_ webView: WKWebView, generation current: Int) {
-            watchdog?.cancel()
-            let state = RenderState()
-            webView.callAsyncJavaScript("await window.renderReady", arguments: [:], in: nil, in: .page) { _ in
-                state.finished = true
+        private func watch(_ webView: WKWebView) {
+            let waiting = watchdog != nil && lastRender?.finished == false
+            let render = RenderState()
+            lastRender = render
+            webView.callAsyncJavaScript("await window.renderReady", arguments: [:], in: nil, in: .page) { [weak self] _ in
+                render.finished = true
+                // The page moves on: give the newer render its full time.
+                if let self, self.lastRender !== render, self.lastRender?.finished == false { self.startWatchdog() }
             }
-            watchdog = Task { [weak self, weak webView] in
+            // Edits made while the page is blocked must not postpone the check.
+            if !waiting { startWatchdog() }
+        }
+
+        private func stopWatchdog() {
+            watchdog?.cancel()
+            watchdog = nil
+            lastRender = nil
+        }
+
+        private func startWatchdog() {
+            watchdog?.cancel()
+            watchdog = Task { [weak self] in
                 // A page that still answers is only slow: check it a few times, then let it be.
+                // Blocked means silent for the whole interval, not just at its end.
                 for _ in 0..<4 {
-                    try? await Task.sleep(nanoseconds: UInt64(Self.renderLimit * 1_000_000_000))
-                    guard !Task.isCancelled, !state.finished, let page = webView else { return }
+                    guard self?.lastRender?.finished == false else { break }
+                    let probe = RenderState()
                     #if os(iOS)
-                    // iOS suspends the page in the background.
-                    guard UIApplication.shared.applicationState == .active else { continue }
+                    self?.interrupted = false
                     #endif
-                    state.answered = false
-                    page.evaluateJavaScript("1") { _, _ in state.answered = true }
-                    try? await Task.sleep(nanoseconds: 3_000_000_000)
-                    guard !Task.isCancelled, !state.finished, let self, self.generation == current else { return }
+                    self?.webView?.evaluateJavaScript("1") { _, _ in probe.finished = true }
+                    try? await Task.sleep(nanoseconds: UInt64((Self.renderLimit + 3) * 1_000_000_000))
+                    guard !Task.isCancelled else { return }
                     #if os(iOS)
-                    // Back from the background, the page may need a moment to answer.
-                    if !state.answered { try? await Task.sleep(nanoseconds: 3_000_000_000) }
-                    guard !Task.isCancelled, !state.finished, self.generation == current,
-                          UIApplication.shared.applicationState == .active else { continue }
+                    // iOS suspends the page in the background: that silence proves nothing.
+                    guard self?.interrupted == false, UIApplication.shared.applicationState == .active else { continue }
                     #endif
-                    if !state.answered {
+                    guard let self, self.lastRender?.finished == false else { break }
+                    if !probe.finished {
                         self.replaceBlockedPage()
                         return
                     }
                 }
+                self?.watchdog = nil
             }
         }
 
@@ -242,6 +261,7 @@ extension WebView {
             log.error("Render did not end: replacing the page")
             // The old page still reports an error once released: make it stale first.
             generation += 1
+            stopWatchdog()
             stops = 2
             installWebView()
         }
@@ -310,6 +330,11 @@ extension WebView {
         // MARK: - Notifications
 
         func observeCommands() {
+            #if os(iOS)
+            backgroundToken = NotificationCenter.default.addObserver(
+                forName: UIApplication.willResignActiveNotification, object: nil, queue: .main
+            ) { [weak self] _ in MainActor.assumeIsolated { self?.interrupted = true } }
+            #endif
             observe(.printActiveDocument) { [weak self] _ in self?.printDocument() }
             observe(.findRequest) { [weak self] note in
                 guard let info = note.userInfo,
@@ -354,7 +379,7 @@ extension WebView {
         /// Load it again, and drop to plain text if this document keeps stopping it.
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
             guard webView === self.webView else { return }
-            watchdog?.cancel()
+            stopWatchdog()
             bundleReady = false
             pendingRender?.cancel()
             pendingRender = nil
@@ -437,7 +462,7 @@ extension WebView {
                     log.error("renderMarkdown failed: \(error.localizedDescription, privacy: .private)")
                 }
             }
-            watch(webView, generation: current)
+            watch(webView)
         }
 
         #if os(macOS)
@@ -459,13 +484,17 @@ extension WebView {
         private func printDocument() {
             guard let webView, isActiveWebView() else { return }
             flushPending()
-            Task {
-                do {
-                    try await webView.waitForPreview(includingImages: true)
-                    presentPrintPanel(webView)
-                } catch {
+            webView.whenPreviewReady(includingImages: true) { [weak self, weak webView] result in
+                switch result {
+                case .success:
+                    if let self, let webView { self.presentPrintPanel(webView) }
+                case .failure(let error):
+                    // Closing the window also ends the wait: nothing to report then.
+                    guard self != nil else { return }
                     #if os(macOS)
-                    NSApp.presentError(error)
+                    Task { NSApp.presentError(error) }
+                    #else
+                    log.error("print failed: \(error.localizedDescription, privacy: .private)")
                     #endif
                 }
             }
@@ -500,9 +529,18 @@ extension WebView {
             panel.nameFieldStringValue = base + ".pdf"
             panel.canCreateDirectories = true
             guard panel.runModal() == .OK, let url = panel.url else { return }
-            Task {
-                do { try await PreviewPDF.write(webView, to: url) }
-                catch { NSApp.presentError(error) }
+            flushPending()
+            webView.whenPreviewReady(includingImages: true) { [weak self, weak webView] result in
+                guard self != nil else { return }
+                if case .failure(let error) = result {
+                    Task { NSApp.presentError(error) }
+                    return
+                }
+                guard let webView else { return }
+                Task {
+                    do { try await PreviewPDF.write(webView, to: url) }
+                    catch { NSApp.presentError(error) }
+                }
             }
         }
         #endif
@@ -591,6 +629,9 @@ extension WebView {
 
         deinit {
             watchdog?.cancel()
+            #if os(iOS)
+            if let backgroundToken { NotificationCenter.default.removeObserver(backgroundToken) }
+            #endif
             for token in observers {
                 commands.removeObserver(token)
             }
@@ -601,5 +642,4 @@ extension WebView {
 @MainActor
 private final class RenderState {
     var finished = false
-    var answered = false
 }

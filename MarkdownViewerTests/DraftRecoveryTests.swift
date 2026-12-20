@@ -103,6 +103,23 @@ extension DraftRecoveryTests {
         XCTAssertEqual(try launch.pending().map { try launch.read($0).name }, ["ok.md"])
     }
 
+    @MainActor
+    func testUnreadableDraftIsKeptWithoutOfferingDeletion() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        // Not kept: an open session hides its own drafts.
+        try DraftStore(root: root, session: UUID()).write(MarkdownDocument(text: "x"), name: "x.md", id: UUID())
+        let launch = DraftStore(root: root, session: UUID())
+        let file = try XCTUnwrap(launch.pending().first)
+        let mode = { try FileManager.default.setAttributes([.posixPermissions: $0], ofItemAtPath: file.path) }
+        try mode(0o000)
+        var asked = 0
+        launch.offerRecovery(automatic: true) { _ in asked += 1; return .delete }
+        XCTAssertEqual(asked, 0)
+        try mode(0o600)
+        XCTAssertEqual(try launch.read(file).name, "x.md")
+    }
+
     func testLockSurvivesFolderDeletion() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

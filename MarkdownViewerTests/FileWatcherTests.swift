@@ -107,6 +107,28 @@ final class FileWatcherTests: XCTestCase {
         }
     }
 
+    func testParentLinkPointedElsewhereWhileWaiting() async throws {
+        let fm = FileManager.default
+        let old = tempDir.appendingPathComponent("old"), new = tempDir.appendingPathComponent("new")
+        for folder in [old, new] { try fm.createDirectory(at: folder, withIntermediateDirectories: true) }
+        let link = tempDir.appendingPathComponent("link")
+        try fm.createSymbolicLink(at: link, withDestinationURL: old)
+        try "new".write(to: new.appendingPathComponent("doc.md"), atomically: true, encoding: .utf8)
+        let url = link.appendingPathComponent("doc.md")
+        try "old".write(to: url, atomically: true, encoding: .utf8)
+        var seen: [String] = []
+        let watcher = FileWatcher(url: url) {
+            if let text = try? String(contentsOf: url, encoding: .utf8) { seen.append(text) }
+        }
+        defer { watcher.stop() }
+        try fm.removeItem(at: url)
+        try await Task.sleep(nanoseconds: 400_000_000)
+        try fm.removeItem(at: link)
+        try fm.createSymbolicLink(at: link, withDestinationURL: new)
+        for _ in 0..<60 where seen.last != "new" { try await Task.sleep(nanoseconds: 50_000_000) }
+        XCTAssertEqual(seen.last, "new")
+    }
+
     /// While the file is missing, its parents can be replaced at any level.
     func testParentReplacementWhileWaiting() async throws {
         let top = tempDir.appendingPathComponent("a")

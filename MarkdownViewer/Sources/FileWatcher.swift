@@ -52,14 +52,24 @@ final class FileWatcher {
         // it no event when they are renamed or removed, so watch those too.
         var missing = url
         var folder = missing
+        var found = false
         while folder.pathComponents.count > 1 {
             folder.deleteLastPathComponent()
+            // A link can be pointed elsewhere without any event in the folder it led to.
+            var info = stat()
+            if lstat(folder.path, &info) == 0, info.st_mode & S_IFMT == S_IFLNK {
+                let link = open(folder.path, O_EVTONLY | O_SYMLINK)
+                if link >= 0 {
+                    observe(folder, link, [.delete, .rename], link: true) { [weak self] _ in self?.start() }
+                }
+            }
             let fd = open(folder.path, O_EVTONLY)
             if fd >= 0 {
-                let closest = sources.isEmpty
+                let closest = !found
+                found = true
                 observe(folder, fd, closest ? [.write, .delete, .rename, .extend] : [.delete, .rename],
                         expecting: closest ? missing : nil) { [weak self] _ in self?.start() }
-            } else if sources.isEmpty, Self.isMissing(errno) {
+            } else if !found, Self.isMissing(errno) {
                 missing = folder
             }
         }
@@ -69,7 +79,7 @@ final class FileWatcher {
     private static func isMissing(_ code: Int32) -> Bool { code == ENOENT || code == ENOTDIR }
 
     private func observe(_ item: URL, _ fd: Int32, _ events: DispatchSource.FileSystemEvent,
-                         expecting missing: URL? = nil,
+                         expecting missing: URL? = nil, link: Bool = false,
                          _ handler: @escaping @MainActor (DispatchSource.FileSystemEvent) -> Void) {
         let source = DispatchSource.makeFileSystemObjectSource(
             fileDescriptor: fd, eventMask: events, queue: .main
@@ -81,7 +91,7 @@ final class FileWatcher {
         // Events only flow from here on. Catch what changed since `open`.
         source.setRegistrationHandler { [weak source] in
             guard let source, !source.isCancelled else { return }
-            let replaced = !Self.isSameItem(fd, item)
+            let replaced = !Self.isSameItem(fd, item, link: link)
             let returned = missing.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
             if replaced || returned { MainActor.assumeIsolated { handler(.delete) } }
         }
@@ -90,9 +100,9 @@ final class FileWatcher {
         source.resume()
     }
 
-    nonisolated private static func isSameItem(_ fd: Int32, _ item: URL) -> Bool {
+    nonisolated private static func isSameItem(_ fd: Int32, _ item: URL, link: Bool) -> Bool {
         var opened = stat(), current = stat()
-        return fstat(fd, &opened) == 0 && stat(item.path, &current) == 0
+        return fstat(fd, &opened) == 0 && (link ? lstat(item.path, &current) : stat(item.path, &current)) == 0
             && opened.st_dev == current.st_dev && opened.st_ino == current.st_ino
     }
 
