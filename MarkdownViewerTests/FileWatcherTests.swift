@@ -302,7 +302,7 @@ extension FileWatcherTests {
 
         let web = try XCTUnwrap(preview(root))
         let pdf = tempDir.appendingPathComponent("current.pdf")
-        try await PreviewPDF.write(web, to: pdf)
+        try await PreviewPDF.write({ web }, to: pdf)
         XCTAssertEqual(PDFDocument(url: pdf)?.pageCount, 1)
         let content = try XCTUnwrap(PDFDocument(url: pdf)?.string)
         XCTAssertTrue(content.contains("Updated again"), content)
@@ -324,7 +324,7 @@ extension FileWatcherTests {
         expected[1] = "Longer document"
         try await waitForHeadings(expected)
         let updatedView = try XCTUnwrap(preview(root))
-        try await PreviewPDF.write(updatedView, to: pdf)
+        try await PreviewPDF.write({ updatedView }, to: pdf)
         let longer = try XCTUnwrap(PDFDocument(url: pdf))
         XCTAssertGreaterThan(longer.pageCount, 1)
         XCTAssertLessThan(longer.pageCount, 50)

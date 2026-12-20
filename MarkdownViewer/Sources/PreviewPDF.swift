@@ -3,16 +3,25 @@ import WebKit
 
 /// Capture a finite set of rectangles. NSPrintOperation can report an endless
 /// page range when a split preview is hosted in a background window.
+///
+/// The view is only borrowed between steps: when the page blocks, the preview
+/// releases it to stop its process, and the export must not keep it alive.
 @MainActor
 enum PreviewPDF {
-    static func write(_ web: WKWebView, to url: URL) async throws {
-        let coordinator = web.navigationDelegate as? WebView.Coordinator
-        coordinator?.flushPending()
-        guard let generation = coordinator?.settledGeneration else { throw CocoaError(.fileWriteUnknown) }
-        try await web.waitForPreview(includingImages: true)
+    static func write(_ page: @escaping () -> WKWebView?, to url: URL) async throws {
+        guard let coordinator = page()?.navigationDelegate as? WebView.Coordinator else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        coordinator.flushPending()
+        guard let generation = coordinator.settledGeneration else { throw CocoaError(.fileWriteUnknown) }
+        try await withCheckedThrowingContinuation { (next: CheckedContinuation<Void, Error>) in
+            guard let web = page() else { return next.resume(throwing: CocoaError(.fileWriteUnknown)) }
+            web.whenPreviewReady(includingImages: true) { next.resume(with: $0) }
+        }
+        guard let (width, zoom) = page().map({ ($0.bounds.width, $0.pageZoom) }) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
         let paper = NSPrintInfo.shared.paperSize
-        let width = web.bounds.width
-        let zoom = web.pageZoom
         guard width > 0, paper.width > 72, paper.height > 72, zoom > 0 else {
             throw CocoaError(.fileWriteUnknown)
         }
@@ -52,7 +61,7 @@ enum PreviewPDF {
             return edges.at(-1) >= bottom ? edges : [];
         })()
         """
-        guard let edges = try await web.evaluateJavaScript(script) as? [Double], edges.count >= 2 else {
+        guard let edges = try await evaluate(page, script) as? [Double], edges.count >= 2 else {
             throw CocoaError(.fileWriteUnknown)
         }
         let data = NSMutableData()
@@ -65,9 +74,9 @@ enum PreviewPDF {
             let config = WKPDFConfiguration()
             let rect = CGRect(x: 0, y: start * zoom, width: width, height: (end - start) * zoom)
             config.rect = rect
-            let slice = try await web.pdf(configuration: config)
-            guard web.bounds.width == width, web.pageZoom == zoom,
-                  web.navigationDelegate === coordinator, coordinator?.settledGeneration == generation,
+            let slice = try await pdf(page, config)
+            guard let web = page(), web.bounds.width == width, web.pageZoom == zoom,
+                  web.navigationDelegate === coordinator, coordinator.settledGeneration == generation,
                   let provider = CGDataProvider(data: slice as CFData),
                   let page = CGPDFDocument(provider)?.page(at: 1) else {
                 throw CocoaError(.fileWriteUnknown)
@@ -82,6 +91,24 @@ enum PreviewPDF {
         }
         context.closePDF()
         try (data as Data).write(to: url, options: .atomic)
+    }
+
+    // The view is held only while the request is sent; WebKit fails the
+    // pending request if the view is released before it answers.
+    private static func evaluate(_ page: () -> WKWebView?, _ script: String) async throws -> Any? {
+        try await withCheckedThrowingContinuation { (next: CheckedContinuation<Any?, Error>) in
+            guard let web = page() else { return next.resume(throwing: CocoaError(.fileWriteUnknown)) }
+            web.evaluateJavaScript(script) { value, error in
+                if let error { next.resume(throwing: error) } else { next.resume(returning: value) }
+            }
+        }
+    }
+
+    private static func pdf(_ page: () -> WKWebView?, _ config: WKPDFConfiguration) async throws -> Data {
+        try await withCheckedThrowingContinuation { (next: CheckedContinuation<Data, Error>) in
+            guard let web = page() else { return next.resume(throwing: CocoaError(.fileWriteUnknown)) }
+            web.createPDF(configuration: config) { next.resume(with: $0) }
+        }
     }
 }
 #endif
