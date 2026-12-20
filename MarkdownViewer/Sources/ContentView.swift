@@ -189,8 +189,6 @@ struct ContentView: View {
         .onReceive(FolderAccess.shared.$revision.dropFirst()) { _ in
             guard folderDenied, !FolderAccess.isDenied(fileURL) else { return }
             folderDenied = false
-            // Also lets the watcher see a file that was removed come back.
-            watch(fileURL)
             commands.post(name: .refreshPreview, object: nil)
         }
         #endif
@@ -206,7 +204,13 @@ struct ContentView: View {
                     }.value
                     linkedFile = LinkedFile(id: url, text: text)
                     #endif
-                } catch { blockedLink = true }
+                } catch {
+                    #if os(macOS) && APP_STORE
+                    folderDenied = FolderAccess.isDenied(fileURL)
+                    if folderDenied { return }
+                    #endif
+                    blockedLink = true
+                }
             }
         }
         #if os(iOS)
@@ -220,7 +224,12 @@ struct ContentView: View {
         }
         #endif
         .onChange(of: imagePolicy) { _ in loadOnce = false }
-        .onChange(of: fileURL) { _ in loadOnce = false }
+        .onChange(of: fileURL) { _ in
+            loadOnce = false
+            #if os(macOS) && APP_STORE
+            folderDenied = false
+            #endif
+        }
         .alert("Link unavailable", isPresented: $blockedLink) { Button("OK") {} } message: { Text("Check the link and privacy settings. Local Markdown links must stay inside the document folder.") }
     }
 

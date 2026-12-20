@@ -80,6 +80,25 @@ final class FileWatcherTests: XCTestCase {
         await fulfillment(of: [restored], timeout: 3)
     }
 
+    /// Searchable but not readable: the folder cannot be watched, as in the App Store sandbox.
+    func testReturnInUnreadableFolder() async throws {
+        let returned = expectation(description: "onChange after the file came back")
+        returned.assertForOverFulfill = false
+        var deleted = false
+        let gone = expectation(description: "onChange after deletion")
+        gone.assertForOverFulfill = false
+        let watcher = FileWatcher(url: fileURL) { deleted ? returned.fulfill() : gone.fulfill() }
+        let manager = FileManager.default
+        try manager.setAttributes([.posixPermissions: 0o300], ofItemAtPath: tempDir.path)
+        defer { try? manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: tempDir.path) }
+        try manager.removeItem(at: fileURL)
+        await fulfillment(of: [gone], timeout: 5)
+        deleted = true
+        try Data("back".utf8).write(to: fileURL)
+        await fulfillment(of: [returned], timeout: 8)
+        watcher.stop()
+    }
+
     func testFolderRemovalAndRecreation() async throws {
         // Remove the folder before the rebind, then while waiting on it.
         for delay in [UInt64(0), 400_000_000] {

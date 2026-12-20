@@ -35,6 +35,16 @@ jobs:
             -derivedDataPath build \
             build | tail -20
 
+      - name: Build the Mac App Store target
+        # Its own folder: both apps are named MarkdownViewer.app.
+        run: |
+          set -o pipefail
+          xcodebuild -project MarkdownViewer.xcodeproj \
+            -scheme MarkdownViewerMAS \
+            -configuration Debug \
+            -derivedDataPath build-mas \
+            CODE_SIGNING_ALLOWED=NO build | tail -20
+
       - name: Run unit tests
         # A blocked test is stopped and named, and the log is readable while it runs.
         timeout-minutes: 15

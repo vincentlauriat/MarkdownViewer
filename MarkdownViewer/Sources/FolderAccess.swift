@@ -3,7 +3,7 @@ import AppKit
 import SwiftUI
 
 /// The sandbox of the App Store version opens the document and nothing beside it.
-/// The user grants its folder once; read-only bookmarks keep that choice.
+/// The user grants its folder once; bookmarks keep that choice.
 @MainActor
 final class FolderAccess: ObservableObject {
     static let shared = FolderAccess()
@@ -40,9 +40,15 @@ final class FolderAccess: ObservableObject {
         panel.directoryURL = document.deletingLastPathComponent()
         panel.message = String(localized: "Choose the folder that contains “\(document.lastPathComponent)” to show its images and open its links.")
         panel.prompt = String(localized: "Allow")
-        guard panel.runModal() == .OK, let folder = panel.url else { return }
-        // Another folder would not help this document: do not keep access to it.
-        guard !Self.isDenied(document) else { NSSound.beep(); return }
+        var chosen: URL?
+        while chosen == nil {
+            guard panel.runModal() == .OK, let folder = panel.url else { return }
+            if !Self.isDenied(document) { chosen = folder; break }
+            // Another folder would not help this document.
+            panel.directoryURL = document.deletingLastPathComponent()
+            panel.message = String(localized: "That folder does not contain “\(document.lastPathComponent)”. Choose “\(document.deletingLastPathComponent().lastPathComponent)”.")
+        }
+        guard let folder = chosen else { return }
         if let data = try? Self.bookmark(folder) {
             let saved = UserDefaults.standard.array(forKey: Self.key) as? [Data] ?? []
             UserDefaults.standard.set(Array((saved + [data]).suffix(Self.limit)), forKey: Self.key)
@@ -51,7 +57,7 @@ final class FolderAccess: ObservableObject {
     }
 
     private static func bookmark(_ url: URL) throws -> Data {
-        try url.bookmarkData(options: [.withSecurityScope, .securityScopeAllowOnlyReadAccess],
+        try url.bookmarkData(options: [.withSecurityScope],
                              includingResourceValuesForKeys: nil, relativeTo: nil)
     }
 }

@@ -146,9 +146,11 @@ final class CrashRecovery {
     }
 
     private func writeMarker(documents: [URL]) {
+        #if !APP_STORE
         let body = ([String(launchEpoch), String(relaunchCount)] + documents.map(\.path))
             .joined(separator: "\n")
         try? body.write(to: markerURL, atomically: true, encoding: .utf8)
+        #endif
     }
 
     /// After surviving long enough, the session is considered healthy and the

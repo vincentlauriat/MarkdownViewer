@@ -11,6 +11,8 @@ final class FileWatcher {
     private var waiting = false
     private var debounceTask: Task<Void, Never>?
     private var needsRebind = false
+    /// Nothing reports the return of a file in a folder that cannot be opened: look for it.
+    private var poll: Task<Void, Never>?
     let url: URL
     private let onChange: () -> Void
 
@@ -23,9 +25,12 @@ final class FileWatcher {
     deinit {
         sources.forEach { $0.cancel() }
         debounceTask?.cancel()
+        poll?.cancel()
     }
 
     func stop() {
+        poll?.cancel()
+        poll = nil
         debounceTask?.cancel()
         debounceTask = nil
         sources.forEach { $0.cancel() }
@@ -54,6 +59,7 @@ final class FileWatcher {
         var missing = url
         var folder = missing
         var found = false
+        var unreadable = false
         while folder.pathComponents.count > 1 {
             folder.deleteLastPathComponent()
             // A link can be pointed elsewhere without any event in the folder it led to.
@@ -72,6 +78,16 @@ final class FileWatcher {
                         expecting: closest ? missing : nil) { [weak self] _ in self?.start() }
             } else if !found, Self.isMissing(errno) {
                 missing = folder
+            } else if !found {
+                unreadable = true
+            }
+        }
+        guard unreadable else { return }
+        poll = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                guard !Task.isCancelled, let self else { return }
+                if FileManager.default.fileExists(atPath: self.url.path) { self.start(); return }
             }
         }
     }

@@ -1109,6 +1109,17 @@
         }
       }
     },
+    "That folder does not contain “%@”. Choose “%@”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce dossier ne contient pas « %1$@ ». Choisissez « %2$@ »."
+          }
+        }
+      }
+    },
     "The file is no longer available at its original location." : {
       "extractionState" : "manual",
       "localizations" : {
