@@ -171,6 +171,8 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] TestFlight : icône, déclaration de confidentialité et de chiffrement
 - [x] TestFlight iPhone/iPad : fiche App Store Connect et premier envoi (0.14.0 build 12, validé par Apple)
 - [x] TestFlight Mac : cible `MarkdownViewerMAS` envoyée (PR #31)
+- [x] TestFlight : groupe interne « Interne » créé, builds iOS et Mac 12 dedans
+- [ ] TestFlight : Vincent s'ajoute comme testeur du groupe « Interne » (l'API refuse, 409)
 - [ ] TestFlight Mac : vérifier export PDF, impression et app par défaut dans le build installé
 - [ ] Avant une sortie sur l'App Store : « What's New » et l'aide renvoient vers GitHub, où se trouve le DMG
 - [ ] iOS : un fichier ouvert de l'extérieur alors que l'app est déjà sur son accueil ne s'affiche pas (simulateur iOS 27.2 ; une app `DocumentGroup` minimale fait pareil). À vérifier sur un vrai iPhone
