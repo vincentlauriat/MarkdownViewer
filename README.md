@@ -197,7 +197,7 @@ MarkdownViewer/
 │   ├── Sources/PreviewViewController.swift   # Quick Look extension (same web pipeline)
 │   └── MarkdownViewerQL.entitlements         # Sandbox + read-only files + WebKit loading
 ├── MarkdownViewerTests/                # Unit tests and real document window tests
-├── .github/workflows/ci.yml            # CI: build + tests (macOS), build (iOS Simulator)
+├── .github/workflows/ci.yml            # CI: build + tests (macOS and iOS Simulator)
 ├── Scripts/
 │   ├── fetch-vendor.sh                 # Downloads pinned JS/CSS from jsDelivr
 │   ├── build.sh                        # End-to-end: fetch → xcodegen → xcodebuild
