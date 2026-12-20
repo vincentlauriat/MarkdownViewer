@@ -466,7 +466,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gardez vos modifications pour enregistrer une copie séparée avec Enregistrer sous. Recharger les abandonne."
+            "value" : "Gardez vos modifications pour enregistrer une copie séparée avec Enregistrer sous. Le rechargement les abandonne."
           }
         }
       }
@@ -807,7 +807,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Récupéré %@"
+            "value" : "Copie récupérée de %@"
           }
         }
       }
@@ -1115,7 +1115,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Surligner ou non la ligne courante"
+            "value" : "Activer ou désactiver le surlignage de la ligne courante"
           }
         }
       }
@@ -1269,7 +1269,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couper les longues lignes de code"
+            "value" : "Renvoyer à la ligne les longues lignes de code"
           }
         }
       }
