@@ -229,20 +229,15 @@ extension WebView {
             watchdog?.cancel()
             watchdog = Task { [weak self] in
                 // A page that still answers is only slow: check it a few times, then let it be.
+                // Blocked means silent for the whole interval, not just at its end.
                 for _ in 0..<4 {
-                    try? await Task.sleep(nanoseconds: UInt64(Self.renderLimit * 1_000_000_000))
-                    guard !Task.isCancelled else { return }
-                    guard self?.lastRender?.finished == false, let page = self?.webView else { break }
-                    #if os(iOS)
-                    // iOS suspends the page in the background.
-                    guard UIApplication.shared.applicationState == .active else { continue }
-                    #endif
+                    guard self?.lastRender?.finished == false else { break }
                     let probe = RenderState()
-                    page.evaluateJavaScript("1") { _, _ in probe.finished = true }
-                    try? await Task.sleep(nanoseconds: 3_000_000_000)
+                    self?.webView?.evaluateJavaScript("1") { _, _ in probe.finished = true }
+                    try? await Task.sleep(nanoseconds: UInt64((Self.renderLimit + 3) * 1_000_000_000))
                     guard !Task.isCancelled else { return }
                     #if os(iOS)
-                    // Back from the background, the page may need a moment to answer.
+                    // iOS suspends the page in the background. Back from there, it may need a moment.
                     if !probe.finished { try? await Task.sleep(nanoseconds: 3_000_000_000) }
                     guard !Task.isCancelled else { return }
                     guard UIApplication.shared.applicationState == .active else { continue }
@@ -484,8 +479,10 @@ extension WebView {
                 case .success:
                     if let self, let webView { self.presentPrintPanel(webView) }
                 case .failure(let error):
+                    // Closing the window also ends the wait: nothing to report then.
+                    guard self != nil else { return }
                     #if os(macOS)
-                    NSApp.presentError(error)
+                    Task { NSApp.presentError(error) }
                     #else
                     log.error("print failed: \(error.localizedDescription, privacy: .private)")
                     #endif
@@ -523,8 +520,12 @@ extension WebView {
             panel.canCreateDirectories = true
             guard panel.runModal() == .OK, let url = panel.url else { return }
             flushPending()
-            webView.whenPreviewReady(includingImages: true) { [weak webView] result in
-                if case .failure(let error) = result { NSApp.presentError(error); return }
+            webView.whenPreviewReady(includingImages: true) { [weak self, weak webView] result in
+                guard self != nil else { return }
+                if case .failure(let error) = result {
+                    Task { NSApp.presentError(error) }
+                    return
+                }
                 guard let webView else { return }
                 Task {
                     do { try await PreviewPDF.write(webView, to: url) }

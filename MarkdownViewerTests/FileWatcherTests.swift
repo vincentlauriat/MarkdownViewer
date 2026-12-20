@@ -107,7 +107,6 @@ final class FileWatcherTests: XCTestCase {
         }
     }
 
-    /// While the file is missing, its parents can be replaced at any level.
     func testParentLinkPointedElsewhereWhileWaiting() async throws {
         let fm = FileManager.default
         let old = tempDir.appendingPathComponent("old"), new = tempDir.appendingPathComponent("new")
@@ -130,6 +129,7 @@ final class FileWatcherTests: XCTestCase {
         XCTAssertEqual(seen.last, "new")
     }
 
+    /// While the file is missing, its parents can be replaced at any level.
     func testParentReplacementWhileWaiting() async throws {
         let top = tempDir.appendingPathComponent("a")
         let folder = top.appendingPathComponent("b", isDirectory: true)

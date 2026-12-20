@@ -120,6 +120,8 @@ struct DraftStore {
                     let draft: Snapshot?
                     do { draft = try read(file) } catch is DecodingError {
                         draft = nil  // damaged
+                    } catch CocoaError.fileReadNoSuchFile {
+                        continue
                     } catch {
                         // It may be readable next time: keep it, and never offer to delete it.
                         if !automatic { NSApp.presentError(error) }

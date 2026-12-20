@@ -167,6 +167,8 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] Quick Look : l'erreur tardive d'une ancienne page pourrait toucher la nouvelle (comparer aussi la vue web)
 - [x] Quick Look : texte brut si WebKit s'arrête ou ne répond plus
 - [x] Aperçu bloqué : taper sans pause repousse le passage au texte brut (le délai repart à chaque modification)
+- [ ] Export PDF : une modification qui bloque la page pendant l'export garde l'ancien processus en vie (`PreviewPDF.write` retient la vue)
+- [ ] FileWatcher : liens symboliques en chaîne, seul le lien du chemin est surveillé
 - [x] Imprimer ou exporter en PDF pendant un rendu bloqué garde l'ancien processus en vie (l'appel en attente retient la vue)
 - [x] Interrompre un rendu qui ne se termine pas (remplacer la WKWebView bloquée)
 - [ ] lauriat.fr : compléter la page MarkdownViewer (marché, concurrents, gains, description technique)
