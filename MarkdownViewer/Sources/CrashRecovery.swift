@@ -39,7 +39,13 @@ final class CrashRecovery {
 
     init() {
         markerURL = Self.makeMarkerURL()
+        #if APP_STORE
+        // The sandbox refuses paths from an earlier session: macOS reopens the
+        // documents itself. Only the drafts are recovered here.
+        let previous: (relaunchCount: Int, documents: [URL])? = nil
+        #else
         let previous = Self.readMarker(at: markerURL)
+        #endif
         // A marker on disk means the previous session ended without a clean
         // quit — this launch is (or follows) a crash recovery.
         relaunchCount = previous.map { $0.relaunchCount + 1 } ?? 0
@@ -56,7 +62,9 @@ final class CrashRecovery {
         // chain so the next relaunch can still restore them.
         awaiting = previous?.documents ?? []
         writeMarker(documents: awaiting)
+        #if !APP_STORE
         spawnWatchdog()
+        #endif
         observeSessionEvents()
         scheduleHealthyReset()
         let safeMode = relaunchCount > 1

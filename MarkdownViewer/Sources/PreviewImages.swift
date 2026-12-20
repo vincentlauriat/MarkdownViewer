@@ -20,6 +20,8 @@ final class PreviewImages: NSObject, WKURLSchemeHandler {
     private var jobs: [ObjectIdentifier: Task<Void, Never>] = [:]
     private var document: URL?
     private var remote = false
+    /// A local image of the document could not be read.
+    var onLocalFailure: (() -> Void)?
     nonisolated private static let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
         config.httpShouldSetCookies = false
@@ -53,7 +55,9 @@ final class PreviewImages: NSObject, WKURLSchemeHandler {
                 task.didReceive(data)
                 task.didFinish()
             } catch {
-                if self?.jobs[key] != nil { task.didFailWithError(error) }
+                guard self?.jobs[key] != nil else { return }
+                task.didFailWithError(error)
+                if (error as? URLError)?.code == .noPermissionsToReadFile || error is CocoaError { self?.onLocalFailure?() }
             }
         }
     }

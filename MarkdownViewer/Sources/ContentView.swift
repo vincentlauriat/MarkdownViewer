@@ -27,6 +27,9 @@ struct ContentView: View {
     @State private var diskStatus = DiskStatus.available
     @State private var statusCheck: Task<Void, Never>?
     #endif
+    #if os(macOS) && APP_STORE
+    @State private var folderDenied = false
+    #endif
     @SceneStorage("viewMode") private var viewMode: ViewMode = .preview
     @SceneStorage("showFrontmatter") private var showFrontmatter: Bool = false
     @SceneStorage("zoomRatio") private var zoomRatio: Double = 1.0
@@ -82,6 +85,9 @@ struct ContentView: View {
                 #endif
                 #if os(macOS)
                 if !focusMode { DefaultAppBar() }
+                #endif
+                #if os(macOS) && APP_STORE
+                if folderDenied, let fileURL, effectiveMode != .code { FolderAccessBar(document: fileURL) }
                 #endif
                 if simplified && effectiveMode != .code { simplifiedBar }
                 if remoteImages && imagePolicy == .ask && !loadOnce && effectiveMode != .code {
@@ -178,6 +184,16 @@ struct ContentView: View {
         }
         .onReceive(commands.publisher(for: .previewSimplified)) { simplified = $0.object as? Bool ?? false }
         .onReceive(commands.publisher(for: .linkBlocked)) { _ in blockedLink = true }
+        #if os(macOS) && APP_STORE
+        .onReceive(commands.publisher(for: .localFileBlocked)) { _ in folderDenied = FolderAccess.isDenied(fileURL) }
+        .onReceive(FolderAccess.shared.$revision.dropFirst()) { _ in
+            guard folderDenied, !FolderAccess.isDenied(fileURL) else { return }
+            folderDenied = false
+            // Also lets the watcher see a file that was removed come back.
+            watch(fileURL)
+            commands.post(name: .refreshPreview, object: nil)
+        }
+        #endif
         .onReceive(commands.publisher(for: .openRelativeDocument)) { note in
             guard let url = note.object as? URL else { return }
             Task {

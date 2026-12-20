@@ -97,6 +97,28 @@
         }
       }
     },
+    "Allow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoriser"
+          }
+        }
+      }
+    },
+    "Allow Folder…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoriser le dossier…"
+          }
+        }
+      }
+    },
     "Allow HTTP links" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -214,6 +236,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vérifiez le lien et les réglages de confidentialité. Les liens Markdown locaux doivent rester dans le dossier du document."
+          }
+        }
+      }
+    },
+    "Choose the folder that contains “%@” to show its images and open its links." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez le dossier qui contient « %@ » pour afficher ses images et ouvrir ses liens."
           }
         }
       }
@@ -1325,6 +1358,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "_(aucune note pour cette version)_"
+          }
+        }
+      }
+    },
+    "macOS blocks the images and links in this document's folder." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS bloque les images et les liens du dossier de ce document."
           }
         }
       }

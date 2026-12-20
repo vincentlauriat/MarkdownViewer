@@ -230,3 +230,7 @@ MarkdownViewerQL/                — extension Quick Look (macOS, v0.8)
 - **`actool` thinning sur Xcode 26** : produit un `AppIcon.icns` à 4 tailles seulement. Workaround : `postCompileScripts` dans `project.yml` qui rebuild le `.icns` via `iconutil` après `actool`. Voir `Scripts/make-icon.swift` pour la génération source.
 - **Code partagé avec l'extension QL par copie, pas par module** : `encodeForJS`, la logique de thème et le chargement du bundle web sont dupliqués entre `WebView.swift` et `PreviewViewController.swift`, et le dossier `web/` entier est compilé dans les deux bundles. Acceptable à la taille actuelle ; un framework/package partagé se justifiera si un troisième consommateur apparaît.
 - **`sparkle:version` = `CFBundleVersion`** : Sparkle compare des build numbers, pas des versions marketing. Chaque release doit bumper `CFBundleVersion` (entier) dans `project.yml` sur les trois cibles, sinon les installs plus anciennes se croiront à jour.
+
+### Cible Mac App Store
+
+`MarkdownViewerMAS` compile les mêmes sources avec la condition `APP_STORE` : App Sandbox, sans Sparkle ni relance après plantage. Le bac à sable n'ouvre que le document : `FolderAccess` demande donc son dossier quand une image ou un lien local est refusé, et garde des signets de sécurité en lecture seule. La cible du DMG ne change pas. Les deux partagent un identifiant : les compiler dans des dossiers derived data séparés.

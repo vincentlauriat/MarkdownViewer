@@ -158,6 +158,7 @@ extension WebView {
 
         init(commands: NotificationCenter) {
             self.commands = commands
+            images.onLocalFailure = { commands.post(name: .localFileBlocked, object: nil) }
         }
 
         private var bundleReady = false
@@ -344,6 +345,7 @@ extension WebView {
                 self?.runFind(query: query, forward: forward)
             }
             observe(.retryPreview) { [weak self] _ in self?.retryPreview() }
+            observe(.refreshPreview) { [weak self] _ in self?.flush() }
             observe(.findNext) { [weak self] _ in self?.runFind(query: nil, forward: true) }
             observe(.findPrevious) { [weak self] _ in self?.runFind(query: nil, forward: false) }
             observe(.scrollToHeadingRequest) { [weak self] note in
@@ -617,6 +619,12 @@ extension WebView {
                 return
             }
             guard PreviewPolicy.webLink(url, permitHTTP: allowHTTP) || url.scheme?.lowercased() == "mailto" else {
+                #if APP_STORE && os(macOS)
+                if url.scheme == "mddoc", FolderAccess.isDenied(documentURL) {
+                    commands.post(name: .localFileBlocked, object: nil)
+                    return
+                }
+                #endif
                 commands.post(name: .linkBlocked, object: nil)
                 return
             }
