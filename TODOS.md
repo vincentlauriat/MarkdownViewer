@@ -170,7 +170,8 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [ ] Export PDF : une modification qui bloque la page pendant l'export garde l'ancien processus en vie (`PreviewPDF.write` retient la vue)
 - [x] TestFlight : icône, déclaration de confidentialité et de chiffrement
 - [x] TestFlight iPhone/iPad : fiche App Store Connect et premier envoi (0.14.0 build 12, validé par Apple)
-- [ ] TestFlight Mac : cible `MarkdownViewerMAS` (bac à sable, sans Sparkle) ; dossier autorisé, lien local et retour d'un fichier supprimé vérifiés à l'écran ; reste impression, export PDF, app par défaut, puis envoi
+- [x] TestFlight Mac : cible `MarkdownViewerMAS` envoyée (PR #31)
+- [ ] TestFlight Mac : vérifier export PDF, impression et app par défaut dans le build installé
 - [ ] Avant une sortie sur l'App Store : « What's New » et l'aide renvoient vers GitHub, où se trouve le DMG
 - [ ] iOS : un fichier ouvert de l'extérieur alors que l'app est déjà sur son accueil ne s'affiche pas (simulateur iOS 27.2 ; une app `DocumentGroup` minimale fait pareil). À vérifier sur un vrai iPhone
 - [ ] FileWatcher : liens symboliques en chaîne, seul le lien du chemin est surveillé
