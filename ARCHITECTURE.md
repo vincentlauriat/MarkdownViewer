@@ -103,6 +103,7 @@ MarkdownViewer/Sources/
 │                                 fragment de chaque paragraphe reçoit un numéro.
 ├── FindBar.swift               — find bar SwiftUI flottante (à la NSSearchField)
 ├── FileWatcher.swift           — live reload basé sur DispatchSource (macOS uniquement)
+├── AppLinks.swift              — toutes les adresses web ouvertes ou chargées par l'app
 └── HelpWindows.swift           — fenêtres internes Help / What's New / About
                                   (macOS uniquement). Help & What's New
                                   fetchent en live depuis GitHub raw / API et
@@ -233,4 +234,4 @@ MarkdownViewerQL/                — extension Quick Look (macOS, v0.8)
 
 ### Cible Mac App Store
 
-`MarkdownViewerMAS` compile les mêmes sources avec la condition `APP_STORE` : App Sandbox, sans Sparkle ni relance après plantage. Le bac à sable n'ouvre que le document : `FolderAccess` demande donc son dossier quand une image ou un lien local est refusé, et garde des signets de sécurité. La cible du DMG ne change pas. Les deux partagent un identifiant : les compiler dans des dossiers derived data séparés.
+`MarkdownViewerMAS` compile les mêmes sources avec la condition `APP_STORE` : App Sandbox, sans Sparkle ni relance après plantage. Le bac à sable n'ouvre que le document : `FolderAccess` demande donc son dossier quand une image ou un lien local est refusé, et garde des signets de sécurité. La cible du DMG ne change pas. Les deux partagent un identifiant : les compiler dans des dossiers derived data séparés. La copie App Store ne montre jamais GitHub, dont les pages proposent le DMG et les mises à jour Sparkle : l'aide ouvre la page lauriat.fr, « What's New » disparaît (l'App Store affiche les notes de version) et « À propos » renvoie vers le site. `AppLinks` regroupe toutes les adresses ; `Scripts/release.sh` reprend le dépôt dans `GITHUB_REPO`.

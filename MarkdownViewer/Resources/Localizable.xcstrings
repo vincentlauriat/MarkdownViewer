@@ -1285,6 +1285,17 @@
         }
       }
     },
+    "Visit Website" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voir le site web"
+          }
+        }
+      }
+    },
     "What's New" : {
       "extractionState" : "manual",
       "localizations" : {

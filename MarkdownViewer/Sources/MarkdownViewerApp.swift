@@ -66,7 +66,9 @@ struct MarkdownViewerApp: App {
             #endif
             CommandGroup(replacing: .help) {
                 HelpMenuButton()
+                #if !APP_STORE
                 WhatsNewMenuButton()
+                #endif
             }
             #endif
         }
@@ -81,12 +83,14 @@ struct MarkdownViewerApp: App {
         }
         .windowResizability(.contentSize)
 
+        #if !APP_STORE
         Window("MarkdownViewer Help", id: "help") {
             HelpWindowView()
         }
         Window("What's New", id: "whats-new") {
             WhatsNewWindowView()
         }
+        #endif
         #endif
     }
 
@@ -212,20 +216,30 @@ private struct AboutMenuButton: View {
     }
 }
 
+/// The App Store copy opens the website: the in-app Help shows the README
+/// and the What's New window the GitHub releases, both about the DMG and Sparkle.
 private struct HelpMenuButton: View {
     @Environment(\.openWindow) private var openWindow
     var body: some View {
-        Button("MarkdownViewer Help") { openWindow(id: "help") }
-            .keyboardShortcut("?", modifiers: .command)
+        Button("MarkdownViewer Help") {
+            #if APP_STORE
+            NSWorkspace.shared.open(AppLinks.website)
+            #else
+            openWindow(id: "help")
+            #endif
+        }
+        .keyboardShortcut("?", modifiers: .command)
     }
 }
 
+#if !APP_STORE
 private struct WhatsNewMenuButton: View {
     @Environment(\.openWindow) private var openWindow
     var body: some View {
         Button("What's New…") { openWindow(id: "whats-new") }
     }
 }
+#endif
 #endif
 
 extension Notification.Name {

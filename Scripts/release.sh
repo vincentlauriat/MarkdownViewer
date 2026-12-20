@@ -58,6 +58,7 @@ notary_run() {
 
 VERSION="${1:?Usage: ./Scripts/release.sh <version>  (e.g. ./Scripts/release.sh 0.3.0)}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+GITHUB_REPO="vincentlauriat/MarkdownViewer"   # same as AppLinks.repository in the app
 cd "$ROOT"
 
 # 1. Sanity check: project.yml must declare the same MARKETING_VERSION
@@ -277,7 +278,7 @@ cat > "$STAGING_DIR/appcast.xml" <<APPCAST
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
   <channel>
     <title>MarkdownViewer</title>
-    <link>https://raw.githubusercontent.com/vincentlauriat/MarkdownViewer/main/appcast.xml</link>
+    <link>https://raw.githubusercontent.com/$GITHUB_REPO/main/appcast.xml</link>
     <description>MarkdownViewer release feed</description>
     <language>en</language>
     <item>
@@ -286,9 +287,9 @@ cat > "$STAGING_DIR/appcast.xml" <<APPCAST
       <sparkle:version>$BUILD_NUMBER</sparkle:version>
       <sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-      <sparkle:releaseNotesLink>https://github.com/vincentlauriat/MarkdownViewer/releases/tag/v$VERSION</sparkle:releaseNotesLink>
+      <sparkle:releaseNotesLink>https://github.com/$GITHUB_REPO/releases/tag/v$VERSION</sparkle:releaseNotesLink>
       <enclosure
-        url="https://github.com/vincentlauriat/MarkdownViewer/releases/download/v$VERSION/MarkdownViewer-$VERSION.dmg"
+        url="https://github.com/$GITHUB_REPO/releases/download/v$VERSION/MarkdownViewer-$VERSION.dmg"
         type="application/octet-stream"
         $SPARKLE_SIG_LINE />
     </item>
