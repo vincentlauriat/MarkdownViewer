@@ -45,6 +45,7 @@ It is a true native macOS document app — multi‑window, multi‑file, dark‑
 | ✏️ **Editor mode** | Toggle Preview / Split / Source via toolbar (`Cmd+/` cycles), syntax-highlighted `NSTextView`, native Cmd+S / dirty indicator / undo / redo |
 | 📐 **Line numbers gutter** | Native `NSRulerView` gutter on Source and Split modes — width grows with the document, soft-wrapped continuations are not numbered (Xcode / VS Code convention) |
 | 🎯 **Current-line highlight** | The cursor's line number is rendered in bold + accent color in the gutter, follows the caret in real time. Toggle from *View* if you prefer it off |
+| 📌 **Default app** | Offers to become the default app for Markdown files when it is not, from a bar you can dismiss for good or from Settings |
 | 🔎 **Content zoom** | `⌘+` / `⌘-` / `⌘0` zoom the rendered preview (50 % → 300 %). Persisted per window, so each document keeps its own zoom level |
 | 🎨 **Theme picker** | Auto (system) / GitHub Light / GitHub Dark / Sepia — from the palette menu in the toolbar, persisted per window |
 | 🏷️ **Frontmatter toggle** | Auto-detects YAML frontmatter (Obsidian / Tolaria / Jekyll) and lets you hide it (`⇧⌘Y`) for a cleaner read |
