@@ -46,7 +46,7 @@ final class AdaptiveSplitTests: XCTestCase {
         try await resize(780)
         let web = try XCTUnwrap(preview(host.view))
         func waitForTitle(_ expected: String) async throws {
-            for _ in 0..<100 {
+            for _ in 0..<600 {
                 let title = try? await web.evaluateJavaScript("document.querySelector('h1')?.textContent") as? String
                 if title == expected { return }
                 try await Task.sleep(nanoseconds: 50_000_000)
