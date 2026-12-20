@@ -538,9 +538,9 @@ extension WebView {
                     Task { NSApp.presentError(error) }
                     return
                 }
-                guard let webView else { return }
+                guard webView != nil else { return }
                 Task {
-                    do { try await PreviewPDF.write(webView, to: url) }
+                    do { try await PreviewPDF.write({ webView }, to: url) }
                     catch { NSApp.presentError(error) }
                 }
             }

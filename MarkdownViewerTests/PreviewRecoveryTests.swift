@@ -92,6 +92,10 @@ final class PreviewRecoveryTests: XCTestCase {
         }
         weak var blocked: WKWebView?
         var waiting = true
+        var exportFailed = false
+        var exportWaited = false
+        let pdf = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".pdf")
+        defer { try? FileManager.default.removeItem(at: pdf) }
         var pid: pid_t = 0
         do {
             let web = try XCTUnwrap(find(host))
@@ -110,7 +114,13 @@ final class PreviewRecoveryTests: XCTestCase {
                 edits += 1
                 host.rootView = MarkdownViewer.WebView(markdown: "# Blocks \(edits)", zoom: 1.5, commands: commands)
             }
-            if step == 12 { blocked?.whenPreviewReady { _ in waiting = false } }
+            if step == 12 {
+                blocked?.whenPreviewReady { _ in waiting = false }
+                Task {
+                    do { try await PreviewPDF.write({ blocked }, to: pdf) } catch { exportFailed = true }
+                }
+            }
+            if step == 14 { exportWaited = !exportFailed }
             try await Task.sleep(nanoseconds: 50_000_000)
         }
         let web = try XCTUnwrap(find(host))
@@ -122,6 +132,9 @@ final class PreviewRecoveryTests: XCTestCase {
         for _ in 0..<100 where kill(pid, 0) == 0 { try await Task.sleep(nanoseconds: 50_000_000) }
         XCTAssertNotEqual(kill(pid, 0), 0, "The blocked process is gone")
         XCTAssertFalse(waiting, "A pending print is told")
+        XCTAssertTrue(exportWaited, "The export was waiting on the blocked page")
+        for _ in 0..<100 where !exportFailed { try await Task.sleep(nanoseconds: 50_000_000) }
+        XCTAssertTrue(exportFailed, "A pending export fails instead of keeping the page")
         XCTAssertEqual(reports.last, true, "The answer of the old page does not hide the bar")
 
         commands.post(name: .retryPreview, object: nil)

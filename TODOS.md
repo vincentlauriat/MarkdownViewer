@@ -167,12 +167,12 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] Quick Look : l'erreur tardive d'une ancienne page pourrait toucher la nouvelle (comparer aussi la vue web)
 - [x] Quick Look : texte brut si WebKit s'arrête ou ne répond plus
 - [x] Aperçu bloqué : taper sans pause repousse le passage au texte brut (le délai repart à chaque modification)
-- [ ] Export PDF : une modification qui bloque la page pendant l'export garde l'ancien processus en vie (`PreviewPDF.write` retient la vue)
+- [x] Export PDF : une modification qui bloque la page pendant l'export garde l'ancien processus en vie (`PreviewPDF.write` retient la vue) — la vue n'est plus retenue entre deux étapes
 - [x] TestFlight : icône, déclaration de confidentialité et de chiffrement
 - [x] TestFlight iPhone/iPad : fiche App Store Connect et premier envoi (0.14.0 build 12, validé par Apple)
 - [x] TestFlight Mac : cible `MarkdownViewerMAS` envoyée (PR #31)
 - [x] TestFlight : groupe interne « Interne » créé, builds iOS et Mac 12 dedans
-- [ ] TestFlight : Vincent s'ajoute comme testeur du groupe « Interne » (l'API refuse, 409)
+- [x] TestFlight : Vincent ajouté comme testeur du groupe « Interne » (nouvelle fiche par l'API)
 - [ ] TestFlight Mac : vérifier export PDF, impression et app par défaut dans le build installé
 - [x] Avant une sortie sur l'App Store : « What's New » et l'aide renvoient vers GitHub, où se trouve le DMG (copie App Store : aide → lauriat.fr, sans « What's New »)
 - [ ] iOS : un fichier ouvert de l'extérieur alors que l'app est déjà sur son accueil ne s'affiche pas (simulateur iOS 27.2 ; une app `DocumentGroup` minimale fait pareil). À vérifier sur un vrai iPhone

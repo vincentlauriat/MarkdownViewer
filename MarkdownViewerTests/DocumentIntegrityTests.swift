@@ -237,7 +237,7 @@ final class DocumentIntegrityTests: XCTestCase {
         for zoom in [1.0, 1.5] {
             view.pageZoom = zoom
             _ = try await view.evaluateJavaScript("window.scrollTo(0, 1500); window.scrollY")
-            try await PreviewPDF.write(view, to: output)
+            try await PreviewPDF.write({ view }, to: output)
             let text = try XCTUnwrap(PDFDocument(url: output)?.string)
             let missing = (0..<150).filter { !text.contains("Paragraph \($0)") }
             XCTAssertTrue(missing.isEmpty)
