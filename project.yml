@@ -120,6 +120,8 @@ targets:
         CFBundleDisplayName: MarkdownViewer
         CFBundleShortVersionString: "0.13.0"
         CFBundleVersion: "11"
+        # The app has no translations; without this, system controls stay in English too.
+        CFBundleAllowMixedLocalizations: true
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait

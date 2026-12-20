@@ -50,7 +50,7 @@ jobs:
             test | grep --line-buffered -E "^Test |Executed|error:|[*][*] "
 
   ios:
-    name: Build (iOS Simulator)
+    name: Build & test (iOS Simulator)
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -74,3 +74,26 @@ jobs:
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             build | tail -20
+
+      - name: Run unit tests
+        timeout-minutes: 20
+        run: |
+          set -o pipefail
+          device=$(xcrun simctl list devices available --json | python3 -c '
+          import json, sys
+          runtimes = json.load(sys.stdin)["devices"]
+          phones = [(tuple(map(int, r.rsplit("iOS-", 1)[1].split("-"))), d["udid"])
+                    for r, devices in runtimes.items() if "SimRuntime.iOS-" in r
+                    for d in devices if d["name"].startswith("iPhone")]
+          print(max(phones)[1])')
+          xcrun simctl bootstatus "$device" -b
+          xcodebuild -project MarkdownViewer.xcodeproj \
+            -scheme MarkdownViewerIOS \
+            -configuration Debug \
+            -destination "id=$device" \
+            -derivedDataPath build \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 120 \
+            -maximum-test-execution-time-allowance 120 \
+            CODE_SIGNING_ALLOWED=NO \
+            test | grep --line-buffered -E "^Test |Executed|error:|[*][*] "
