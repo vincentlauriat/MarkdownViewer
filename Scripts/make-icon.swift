@@ -31,7 +31,8 @@ struct IconStyle {
     )
 }
 
-func renderIcon(size: Int, style: IconStyle) -> Data? {
+/// `opaque`: square and without alpha, as App Store Connect requires. iOS rounds the corners itself.
+func renderIcon(size: Int, style: IconStyle, opaque: Bool = false) -> Data? {
     let s = CGFloat(size)
 
     guard let bitmap = NSBitmapImageRep(
@@ -62,8 +63,8 @@ func renderIcon(size: Int, style: IconStyle) -> Data? {
     let radius = s * style.cornerRadiusFactor
     let bgPath = NSBezierPath(
         roundedRect: NSRect(x: 0, y: 0, width: s, height: s),
-        xRadius: radius,
-        yRadius: radius
+        xRadius: opaque ? 0 : radius,
+        yRadius: opaque ? 0 : radius
     )
 
     // 2. Gradient vertical
@@ -112,6 +113,14 @@ func renderIcon(size: Int, style: IconStyle) -> Data? {
     )
     text.draw(in: textRect)
 
+    if opaque {
+        guard let image = bitmap.cgImage, let space = image.colorSpace,
+              let flat = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
+                                   space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+        else { return nil }
+        flat.draw(image, in: CGRect(x: 0, y: 0, width: size, height: size))
+        return flat.makeImage().flatMap { NSBitmapImageRep(cgImage: $0).representation(using: .png, properties: [:]) }
+    }
     return bitmap.representation(using: .png, properties: [:])
 }
 
@@ -179,7 +188,7 @@ case "all":
         let suffix = scale == 1 ? "" : "@\(scale)x"
         let cleanSize = size.replacingOccurrences(of: "x", with: "_")
         let name = "icon_ios_\(cleanSize)\(suffix).png"
-        guard let data = renderIcon(size: renderSize, style: .indigo) else { continue }
+        guard let data = renderIcon(size: renderSize, style: .indigo, opaque: true) else { continue }
         write(data: data, to: "\(outDir)/\(name)")
         images.append([
             "filename": name,

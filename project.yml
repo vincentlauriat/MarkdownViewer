@@ -190,7 +190,9 @@ targets:
     platform: macOS
     sources:
       - path: MarkdownViewerQL/Sources
+        excludes: ["**/.omc"]
       - path: MarkdownViewer/Sources/Shared
+        excludes: ["**/.omc"]
       - path: MarkdownViewer/Resources/web
         type: folder
         buildPhase: resources
