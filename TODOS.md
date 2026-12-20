@@ -153,7 +153,7 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [ ] iOS : le retour à l'aperçu recrée la page web et laisse un écran blanc (3 à 7 s en Debug sur simulateur chargé) ; mesurer sur appareil
 - [ ] iOS : « Create Document » et « Rename » restent en anglais sur un système en français
 - [ ] iOS : essayer Source, la saisie et Split sur l'iPhone Duo réel, déplié compris
-- [ ] CI : lancer `AdaptiveSplitTests`, aujourd'hui seulement compilé
+- [ ] CI : lancer `AdaptiveSplitTests`, aujourd'hui ni compilé ni lancé en CI
 - [x] v0.12.0 : mise à jour Sparkle depuis 0.11.1 et Quick Look confirmés par Vincent, lauriat.fr envoyé par FTP (2026-12-20)
 - [x] `release.sh` : retirer la copie `build/…/Release/MarkdownViewer.app` de Launch Services et la supprimer en fin de script ; le 2026-12-20 macOS l'ouvrait à la place de celle d'Applications
 - [x] Proposer MarkdownViewer comme app par défaut des fichiers Markdown (non publié)

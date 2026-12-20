@@ -114,7 +114,9 @@ struct ContentView: View {
                 }
                 #endif
             }
+            #if os(macOS)
             .frame(minWidth: 320, minHeight: 320)
+            #endif
 
             if showFind && effectiveMode != .code {
                 FindBar(
