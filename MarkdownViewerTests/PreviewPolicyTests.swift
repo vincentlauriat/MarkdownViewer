@@ -232,6 +232,16 @@ final class AdaptiveLayoutTests: XCTestCase {
         XCTAssertNil(SplitFrames.resolve(size: CGSize(width: 620, height: 750), largeText: true))
     }
 
+    func testOnlyInteriorRegionsDivide() {
+        let book = CGSize(width: 740, height: 680)
+        XCTAssertTrue(SplitFrames.divides(CGRect(x: 324, y: 0, width: 14, height: 680), size: book))
+        XCTAssertTrue(SplitFrames.divides(CGRect(x: 0, y: 350, width: 740, height: 12), size: book))
+        // Reported by iPadOS 27.1 on an iPad in landscape.
+        let iPad = CGSize(width: 1180, height: 670.5)
+        XCTAssertFalse(SplitFrames.divides(CGRect(x: 0, y: -86, width: 32, height: 820), size: iPad))
+        XCTAssertFalse(SplitFrames.divides(CGRect(x: 1148, y: -86, width: 32, height: 820), size: iPad))
+    }
+
     func testTabletopAndKeyboard() throws {
         let fold = CGRect(x: 0, y: 350, width: 740, height: 12)
         let layout = try XCTUnwrap(SplitFrames.resolve(size: CGSize(width: 740, height: 730), division: fold))

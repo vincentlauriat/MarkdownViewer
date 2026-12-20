@@ -29,6 +29,14 @@ struct SplitFrames: Equatable {
     let source: CGRect
     let preview: CGRect
 
+    /// A region divides the view when it crosses it and leaves room on both sides.
+    /// iPadOS also reports strips along an edge, which are not folds.
+    static func divides(_ frame: CGRect, size: CGSize) -> Bool {
+        let crossesWidth = frame.width >= size.width * 0.7 && frame.minY > 0 && frame.maxY < size.height
+        let crossesHeight = frame.height >= size.height * 0.7 && frame.minX > 0 && frame.maxX < size.width
+        return crossesWidth || crossesHeight
+    }
+
     static func resolve(size: CGSize, division: CGRect? = nil, largeText: Bool = false) -> Self? {
         let w = size.width, h = size.height
         let minWidth: CGFloat = largeText ? 360 : 280
@@ -55,14 +63,8 @@ extension SplitFrames {
         var division: CGRect?
         #if compiler(>=6.4)
         if #available(iOS 27.1, *) {
-            let bounds = CGRect(origin: .zero, size: proxy.size)
             let regions = proxy.reservedRegions(kind: .division) + proxy.reservedRegions(kind: .occlusion)
-            division = regions.first {
-                let frame = $0.frame
-                let spansWidth = frame.width >= bounds.width * 0.7 && frame.midY > 0 && frame.midY < bounds.height
-                let spansHeight = frame.height >= bounds.height * 0.7 && frame.midX > 0 && frame.midX < bounds.width
-                return $0.isActive && (spansWidth || spansHeight)
-            }?.frame
+            division = regions.first { $0.isActive && divides($0.frame, size: proxy.size) }?.frame
         }
         #endif
         return resolve(size: proxy.size, division: division, largeText: largeText)

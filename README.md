@@ -245,8 +245,12 @@ Quick Look uses the offline renderer. Sparkle and the Help window use separate
 network connections. Very large documents (over 5 million UTF-16 code units)
 use a plain-text fallback.
 
+**iPhone and iPad** — The Preview / Split / Source switch is in the bar at the
+bottom of the document, above the keyboard while typing. In the navigation bar
+the system's Rename menu took its taps.
+
 **iPhone Duo and iPad** — Split is available when the content area can fit both
-panes. A vertical division separates source and preview. A horizontal division
+panes. Strips reserved along a screen edge are not treated as folds. A vertical division separates source and preview. A horizontal division
 places the editor below the preview on supported systems. When space runs out
 the editor stays visible and the preferred split returns when space permits.
 The iOS tests resize a real SwiftUI view and check the editor, selection and
