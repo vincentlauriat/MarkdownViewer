@@ -42,7 +42,7 @@ It is a true native macOS document app — multi‑window, multi‑file, dark‑
 | 🖨️ **Print / Export PDF** | `Cmd+P` uses the native print dialog (the standard "Save as PDF" works), or *File → Export as PDF…* / the toolbar button to save a PDF directly without the print dialog |
 | 📊 **Word count & reading time** | A status bar under the preview shows the document's word count and estimated reading time |
 | 💾 **Save As…** | Always-visible *File → Save As…* item to save the current document to a new location (the native alternate hidden behind ⌥ still works too) |
-| ✏️ **Editor mode** | Toggle Preview / Split / Source via toolbar (`Cmd+/` cycles), syntax-highlighted `NSTextView`, native Cmd+S / dirty indicator / undo / redo |
+| ✏️ **Editor mode** | Toggle Preview / Split / Source via the toolbar, or the bottom bar on iPhone and iPad (`Cmd+/` cycles), syntax-highlighted `NSTextView`, native Cmd+S / dirty indicator / undo / redo |
 | 📐 **Line numbers gutter** | Native `NSRulerView` gutter on Source and Split modes — width grows with the document, soft-wrapped continuations are not numbered (Xcode / VS Code convention) |
 | 🎯 **Current-line highlight** | The cursor's line number is rendered in bold + accent color in the gutter, follows the caret in real time. Toggle from *View* if you prefer it off |
 | 📌 **Default app** | Offers to become the default app for Markdown files when it is not, from a bar you can dismiss for good or from Settings |
@@ -245,8 +245,12 @@ Quick Look uses the offline renderer. Sparkle and the Help window use separate
 network connections. Very large documents (over 5 million UTF-16 code units)
 use a plain-text fallback.
 
+**iPhone and iPad** — The Preview / Split / Source switch is in the bar at the
+bottom of the document, above the keyboard while typing. In the navigation bar
+the system's Rename menu took its taps.
+
 **iPhone Duo and iPad** — Split is available when the content area can fit both
-panes. A vertical division separates source and preview. A horizontal division
+panes. Strips reserved along a screen edge are not treated as folds. A vertical division separates source and preview. A horizontal division
 places the editor below the preview on supported systems. When space runs out
 the editor stays visible and the preferred split returns when space permits.
 The iOS tests resize a real SwiftUI view and check the editor, selection and

@@ -89,7 +89,7 @@
 MarkdownViewer/Sources/
 ├── MarkdownViewerApp.swift     — @main, DocumentGroup(newDocument:), commandes menu
 ├── MarkdownDocument.swift      — FileDocument + UTType.markdown (read+write)
-├── ContentView.swift           — Toolbar Picker + Button frontmatter + ZStack(content, FindBar)
+├── ContentView.swift           — Picker de mode (toolbar sur macOS, barre du bas sur iOS) + Button frontmatter + ZStack(content, FindBar)
 │                                 switch Preview / Split / Source via @SceneStorage
 ├── ViewMode.swift              — enum Preview / Split / Source + helper cycle
 ├── WebView.swift               — NS/UIViewRepresentable autour de WKWebView

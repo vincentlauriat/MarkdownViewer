@@ -102,12 +102,21 @@ struct ContentView: View {
                         SplitFrames.measure(proxy, largeText: typeSize.isAccessibilitySize)
                     } action: { splitFrames = $0 }
                     #endif
+                #if os(iOS)
+                if !focusMode {
+                    Divider()
+                    modeBar
+                }
+                #else
                 if viewMode != .code && !focusMode && reading.value.showStats {
                     Divider()
                     statsBar
                 }
+                #endif
             }
+            #if os(macOS)
             .frame(minWidth: 320, minHeight: 320)
+            #endif
 
             if showFind && effectiveMode != .code {
                 FindBar(
@@ -302,21 +311,57 @@ struct ContentView: View {
     /// Word count and reading time for the document body (frontmatter excluded, so
     /// YAML keys don't inflate the count).
     private var statsBar: some View {
+        HStack {
+            statsLabels
+            Spacer()
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+        .background(.bar)
+    }
+
+    private var statsLabels: some View {
         let wordCount = analysis?.words ?? 0
         let minutes = max(1, Int((Double(wordCount) / 200.0).rounded()))
         return HStack(spacing: 12) {
             Label("\(wordCount) words", systemImage: "text.word.spacing")
             Label("\(minutes) min read", systemImage: "clock")
-            Spacer()
         }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
         .opacity(analysis == nil ? 0 : 1)
         .accessibilityHidden(analysis == nil)
         .font(.caption)
         .foregroundStyle(.secondary)
+    }
+
+    private var modePicker: some View {
+        Picker("View Mode", selection: Binding(get: { effectiveMode }, set: { viewMode = $0 })) {
+            ForEach(availableModes) { mode in
+                Image(systemName: mode.systemImage)
+                    .accessibilityLabel(mode.label)
+                    .help(mode.label)
+                    .tag(mode)
+            }
+        }
+        .pickerStyle(.segmented)
+        .frame(width: CGFloat(availableModes.count) * 50)
+    }
+
+    #if os(iOS)
+    /// Not in the navigation bar: the document's Rename menu takes the taps in the
+    /// title area, and a leading item disappears when the device rotates.
+    private var modeBar: some View {
+        HStack(spacing: 0) {
+            if effectiveMode != .code && reading.value.showStats { statsLabels }
+            Spacer(minLength: 12)
+            modePicker.layoutPriority(1)
+        }
         .padding(.horizontal, 16)
         .padding(.vertical, 6)
         .background(.bar)
     }
+    #endif
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
@@ -334,18 +379,9 @@ struct ContentView: View {
 
     @ToolbarContentBuilder
     private var standardToolbar: some ToolbarContent {
-        ToolbarItem(placement: .principal) {
-            Picker("View Mode", selection: Binding(get: { effectiveMode }, set: { viewMode = $0 })) {
-                ForEach(availableModes) { mode in
-                    Image(systemName: mode.systemImage)
-                        .accessibilityLabel(mode.label)
-                        .help(mode.label)
-                        .tag(mode)
-                }
-            }
-            .pickerStyle(.segmented)
-            .frame(width: CGFloat(availableModes.count) * 50)
-        }
+        #if os(macOS)
+        ToolbarItem(placement: .principal) { modePicker }
+        #endif
         if analyzed?.result.headings.isEmpty == false {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
