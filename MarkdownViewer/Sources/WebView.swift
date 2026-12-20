@@ -139,6 +139,10 @@ extension WebView {
         static var renderLimit: TimeInterval = 15
         private var watchdog: Task<Void, Never>?
         private var lastRender: RenderState?
+        #if os(iOS)
+        private var interrupted = false
+        private var backgroundToken: NSObjectProtocol?
+        #endif
         private(set) var documentMarkdown: String = ""
         let images = PreviewImages()
         private var documentURL: URL?
@@ -233,14 +237,15 @@ extension WebView {
                 for _ in 0..<4 {
                     guard self?.lastRender?.finished == false else { break }
                     let probe = RenderState()
+                    #if os(iOS)
+                    self?.interrupted = false
+                    #endif
                     self?.webView?.evaluateJavaScript("1") { _, _ in probe.finished = true }
                     try? await Task.sleep(nanoseconds: UInt64((Self.renderLimit + 3) * 1_000_000_000))
                     guard !Task.isCancelled else { return }
                     #if os(iOS)
-                    // iOS suspends the page in the background. Back from there, it may need a moment.
-                    if !probe.finished { try? await Task.sleep(nanoseconds: 3_000_000_000) }
-                    guard !Task.isCancelled else { return }
-                    guard UIApplication.shared.applicationState == .active else { continue }
+                    // iOS suspends the page in the background: that silence proves nothing.
+                    guard self?.interrupted == false, UIApplication.shared.applicationState == .active else { continue }
                     #endif
                     guard let self, self.lastRender?.finished == false else { break }
                     if !probe.finished {
@@ -325,6 +330,11 @@ extension WebView {
         // MARK: - Notifications
 
         func observeCommands() {
+            #if os(iOS)
+            backgroundToken = NotificationCenter.default.addObserver(
+                forName: UIApplication.willResignActiveNotification, object: nil, queue: .main
+            ) { [weak self] _ in MainActor.assumeIsolated { self?.interrupted = true } }
+            #endif
             observe(.printActiveDocument) { [weak self] _ in self?.printDocument() }
             observe(.findRequest) { [weak self] note in
                 guard let info = note.userInfo,
@@ -619,6 +629,9 @@ extension WebView {
 
         deinit {
             watchdog?.cancel()
+            #if os(iOS)
+            if let backgroundToken { NotificationCenter.default.removeObserver(backgroundToken) }
+            #endif
             for token in observers {
                 commands.removeObserver(token)
             }
