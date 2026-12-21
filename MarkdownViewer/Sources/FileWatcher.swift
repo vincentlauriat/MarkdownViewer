@@ -94,7 +94,7 @@ final class FileWatcher {
                 unreadable = true
             }
         }
-        // The same holds above the folder a link leads to.
+        // Folders above `reached` send it no event when they are renamed or removed: watch them too.
         if let id = FileID(path: reached.path) { watched.insert(id) }
         var above = reached
         while above.pathComponents.count > 1 {
