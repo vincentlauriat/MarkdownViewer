@@ -172,6 +172,28 @@ final class FileWatcherTests: XCTestCase {
         XCTAssertEqual(seen.last, "new")
     }
 
+    /// A link to a folder that does not exist yet, away from the document's path: its creation is seen.
+    func testBrokenLinkTargetCreatedElsewhere() async throws {
+        let fm = FileManager.default
+        let elsewhere = tempDir.appendingPathComponent("elsewhere")
+        try fm.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+        let target = elsewhere.appendingPathComponent("missing")
+        let link = tempDir.appendingPathComponent("link")
+        try fm.createSymbolicLink(atPath: link.path, withDestinationPath: target.path)
+        let url = link.appendingPathComponent("doc.md")
+        var seen: [String] = []
+        let watcher = FileWatcher(url: url) {
+            if let text = try? String(contentsOf: url, encoding: .utf8) { seen.append(text) }
+        }
+        defer { watcher.stop() }
+        try await Task.sleep(nanoseconds: 300_000_000)
+        try fm.createDirectory(at: target, withIntermediateDirectories: true)
+        try await Task.sleep(nanoseconds: 300_000_000)
+        try "back".write(to: target.appendingPathComponent("doc.md"), atomically: true, encoding: .utf8)
+        for _ in 0..<60 where seen.last != "back" { try await Task.sleep(nanoseconds: 50_000_000) }
+        XCTAssertEqual(seen.last, "back")
+    }
+
     /// The document is opened through two links: pointing the second one at another file is a change.
     func testChainedLinkPointedElsewhereWhileOpen() async throws {
         let fm = FileManager.default

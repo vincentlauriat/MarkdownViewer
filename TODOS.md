@@ -177,7 +177,7 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [ ] TestFlight Mac : vérifier export PDF, impression et app par défaut dans le build installé
 - [x] Avant une sortie sur l'App Store : « What's New » et l'aide renvoient vers GitHub, où se trouve le DMG (copie App Store : aide → lauriat.fr, sans « What's New »)
 - [ ] iOS : un fichier ouvert de l'extérieur alors que l'app est déjà sur son accueil ne s'affiche pas (simulateur iOS 27.2 ; une app `DocumentGroup` minimale fait pareil). À vérifier sur un vrai iPhone
-- [ ] FileWatcher : un lien cassé vers un dossier hors du chemin du document (`lien → /ailleurs/manquant`) : le retour de ce dossier n'est pas vu, seuls les dossiers du chemin lexical sont surveillés (déjà le cas avant la PR #39)
+- [x] FileWatcher : un lien cassé vers un dossier hors du chemin du document (`lien → /ailleurs/manquant`) : le retour de ce dossier n'est pas vu, seuls les dossiers du chemin lexical sont surveillés (déjà le cas avant la PR #39) ; le dernier dossier atteint en suivant les liens est surveillé (2026-12-21)
 - [x] FileWatcher : liens symboliques en chaîne, seul le lien du chemin est surveillé ; chaque lien rencontré est surveillé, fichier ouvert ou absent (2026-12-21)
 - [x] Imprimer ou exporter en PDF pendant un rendu bloqué garde l'ancien processus en vie (l'appel en attente retient la vue)
 - [x] Interrompre un rendu qui ne se termine pas (remplacer la WKWebView bloquée)

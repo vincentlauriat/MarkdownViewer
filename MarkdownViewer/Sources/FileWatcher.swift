@@ -58,6 +58,19 @@ final class FileWatcher {
         waiting = true
         // A link can be pointed elsewhere without any event in the folder it led to.
         watchLinks { [weak self] in self?.start() }
+        // A link can lead away from the document's own folders: the missing item
+        // then appears in the last folder reached by following the links.
+        let reached = Self.resolve(url).end
+        var lexical = url.deletingLastPathComponent()
+        while lexical.pathComponents.count > 1, !FileManager.default.fileExists(atPath: lexical.path) {
+            lexical.deleteLastPathComponent()
+        }
+        if !Self.isSameItem(reached, lexical) {
+            let fd = open(reached.path, O_EVTONLY)
+            if fd >= 0 {
+                observe(reached, fd, [.write, .delete, .rename, .extend], expecting: url) { [weak self] _ in self?.start() }
+            }
+        }
         // Entries appear in the closest existing folder. Folders above it send
         // it no event when they are renamed or removed, so watch those too.
         var missing = url
@@ -90,14 +103,15 @@ final class FileWatcher {
 
     /// Watches every link met on the way to the document, including links that lead to other links.
     private func watchLinks(_ handler: @escaping @MainActor () -> Void) {
-        for link in Self.links(on: url) {
+        for link in Self.resolve(url).links {
             let fd = open(link.path, O_EVTONLY | O_SYMLINK)
             if fd >= 0 { observe(link, fd, [.delete, .rename], link: true) { _ in handler() } }
         }
     }
 
-    /// The links met while resolving `url`, one hop at a time, up to the first missing item.
-    nonisolated static func links(on url: URL) -> [URL] {
+    /// Follows `url` one hop at a time, up to the first missing item: the links met on the way,
+    /// and the last item reached.
+    nonisolated static func resolve(_ url: URL) -> (links: [URL], end: URL) {
         var found: [URL] = []
         var current = URL(fileURLWithPath: "/")
         var remaining = Array(url.standardizedFileURL.pathComponents.dropFirst())
@@ -119,7 +133,12 @@ final class FileWatcher {
             if target.hasPrefix("/") { current = URL(fileURLWithPath: "/") }
             remaining = target.split(separator: "/").map(String.init) + remaining
         }
-        return found
+        return (found, current)
+    }
+
+    nonisolated private static func isSameItem(_ first: URL, _ second: URL) -> Bool {
+        var a = stat(), b = stat()
+        return stat(first.path, &a) == 0 && stat(second.path, &b) == 0 && a.st_dev == b.st_dev && a.st_ino == b.st_ino
     }
 
     /// `ENOTDIR`: a file took the place of a parent folder.
