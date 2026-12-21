@@ -148,6 +148,54 @@ final class FileWatcherTests: XCTestCase {
         XCTAssertEqual(seen.last, "new")
     }
 
+    /// A link that leads to another link: pointing the second one elsewhere moves the folder.
+    func testChainedParentLinkPointedElsewhereWhileWaiting() async throws {
+        let fm = FileManager.default
+        let old = tempDir.appendingPathComponent("old"), new = tempDir.appendingPathComponent("new")
+        for folder in [old, new] { try fm.createDirectory(at: folder, withIntermediateDirectories: true) }
+        let middle = tempDir.appendingPathComponent("middle"), link = tempDir.appendingPathComponent("link")
+        try fm.createSymbolicLink(atPath: middle.path, withDestinationPath: "old")
+        try fm.createSymbolicLink(atPath: link.path, withDestinationPath: "middle")
+        try "new".write(to: new.appendingPathComponent("doc.md"), atomically: true, encoding: .utf8)
+        let url = link.appendingPathComponent("doc.md")
+        try "old".write(to: url, atomically: true, encoding: .utf8)
+        var seen: [String] = []
+        let watcher = FileWatcher(url: url) {
+            if let text = try? String(contentsOf: url, encoding: .utf8) { seen.append(text) }
+        }
+        defer { watcher.stop() }
+        try fm.removeItem(at: url)
+        try await Task.sleep(nanoseconds: 400_000_000)
+        try fm.removeItem(at: middle)
+        try fm.createSymbolicLink(atPath: middle.path, withDestinationPath: "new")
+        for _ in 0..<60 where seen.last != "new" { try await Task.sleep(nanoseconds: 50_000_000) }
+        XCTAssertEqual(seen.last, "new")
+    }
+
+    /// The document is opened through two links: pointing the second one at another file is a change.
+    func testChainedLinkPointedElsewhereWhileOpen() async throws {
+        let fm = FileManager.default
+        try "first".write(to: tempDir.appendingPathComponent("first.md"), atomically: true, encoding: .utf8)
+        try "second".write(to: tempDir.appendingPathComponent("second.md"), atomically: true, encoding: .utf8)
+        let middle = tempDir.appendingPathComponent("middle.md"), url = tempDir.appendingPathComponent("link.md")
+        try fm.createSymbolicLink(atPath: middle.path, withDestinationPath: "first.md")
+        try fm.createSymbolicLink(atPath: url.path, withDestinationPath: "middle.md")
+        var seen: [String] = []
+        let watcher = FileWatcher(url: url) {
+            if let text = try? String(contentsOf: url, encoding: .utf8) { seen.append(text) }
+        }
+        defer { watcher.stop() }
+        try await Task.sleep(nanoseconds: 300_000_000)
+        try fm.removeItem(at: middle)
+        try fm.createSymbolicLink(atPath: middle.path, withDestinationPath: "second.md")
+        for _ in 0..<60 where seen.last != "second" { try await Task.sleep(nanoseconds: 50_000_000) }
+        XCTAssertEqual(seen.last, "second")
+        // The watcher now follows the new file.
+        try "second, edited".write(to: tempDir.appendingPathComponent("second.md"), atomically: false, encoding: .utf8)
+        for _ in 0..<60 where seen.last != "second, edited" { try await Task.sleep(nanoseconds: 50_000_000) }
+        XCTAssertEqual(seen.last, "second, edited")
+    }
+
     /// While the file is missing, its parents can be replaced at any level.
     func testParentReplacementWhileWaiting() async throws {
         let top = tempDir.appendingPathComponent("a")
