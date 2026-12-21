@@ -137,7 +137,7 @@ MarkdownViewerQL/                — extension Quick Look (macOS, v0.8)
 
 ### Live reload
 1. Le Coordinator récupère `webView.window?.representedURL` (posée par `DocumentGroup` une fois la fenêtre attachée)
-2. `FileWatcher` ouvre un fd `O_EVTONLY` et un `DispatchSource` avec mask `[.write, .delete, .rename, .extend]`. Tant que le fichier est absent, il surveille ses dossiers parents et signale son retour. Dans les deux cas, il surveille aussi chaque lien symbolique rencontré sur le chemin du fichier, un saut à la fois (y compris les liens qui mènent à d'autres liens, jusqu'à 32 sauts) : rediriger l'un d'eux n'envoie aucun événement au fichier ou au dossier vers lequel il menait
+2. `FileWatcher` ouvre un fd `O_EVTONLY` et un `DispatchSource` avec mask `[.write, .delete, .rename, .extend]`. Tant que le fichier est absent, il surveille ses dossiers parents et signale son retour. Dans les deux cas, il surveille aussi chaque lien symbolique rencontré sur le chemin du fichier, un saut à la fois (y compris les liens qui mènent à d'autres liens, jusqu'à 32 sauts) : rediriger l'un d'eux n'envoie aucun événement au fichier ou au dossier vers lequel il menait. Tant que le fichier est absent, il surveille aussi le dernier dossier atteint en suivant ces liens, car un lien peut mener hors des dossiers du document
 3. Sur tout événement, le change est debouncé 120 ms, le fichier relu et `renderMarkdown(...)` ré-injecté
 4. Sur `.delete` / `.rename` (atomic save : vim, VS Code), le watcher ferme l'ancien fd et en ouvre un nouveau sur le même path avant de reload
 5. Latence mesurée : ≈130 ms entre la modif disque et le re-render

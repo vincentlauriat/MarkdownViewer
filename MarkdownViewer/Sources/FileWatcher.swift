@@ -42,11 +42,12 @@ final class FileWatcher {
     private func start() {
         let wasWaiting = waiting
         stop()
+        let resolved = Self.resolve(url)
         let fd = open(url.path, O_EVTONLY)
         if fd >= 0 {
             observe(url, fd, [.write, .delete, .rename, .extend]) { [weak self] in self?.handle(event: $0) }
             // A link pointed elsewhere sends nothing to the file it led to.
-            watchLinks { [weak self] in self?.handle(event: .delete) }
+            watchLinks(resolved.links) { [weak self] in self?.handle(event: .delete) }
             // The file is back: report it, whichever event led here.
             if wasWaiting { handle(event: []) }
             return
@@ -57,7 +58,20 @@ final class FileWatcher {
         }
         waiting = true
         // A link can be pointed elsewhere without any event in the folder it led to.
-        watchLinks { [weak self] in self?.start() }
+        watchLinks(resolved.links) { [weak self] in self?.start() }
+        // A link can lead away from the document's own folders: the missing item
+        // then appears in the last folder reached by following the links.
+        let reached = resolved.end
+        var lexical = url.deletingLastPathComponent()
+        while lexical.pathComponents.count > 1, !FileManager.default.fileExists(atPath: lexical.path) {
+            lexical.deleteLastPathComponent()
+        }
+        if !Self.isSameItem(reached, lexical) {
+            let fd = open(reached.path, O_EVTONLY)
+            if fd >= 0 {
+                observe(reached, fd, [.write, .delete, .rename, .extend], expecting: url) { [weak self] _ in self?.start() }
+            }
+        }
         // Entries appear in the closest existing folder. Folders above it send
         // it no event when they are renamed or removed, so watch those too.
         var missing = url
@@ -89,15 +103,16 @@ final class FileWatcher {
     }
 
     /// Watches every link met on the way to the document, including links that lead to other links.
-    private func watchLinks(_ handler: @escaping @MainActor () -> Void) {
-        for link in Self.links(on: url) {
+    private func watchLinks(_ links: [URL], _ handler: @escaping @MainActor () -> Void) {
+        for link in links {
             let fd = open(link.path, O_EVTONLY | O_SYMLINK)
             if fd >= 0 { observe(link, fd, [.delete, .rename], link: true) { _ in handler() } }
         }
     }
 
-    /// The links met while resolving `url`, one hop at a time, up to the first missing item.
-    nonisolated static func links(on url: URL) -> [URL] {
+    /// Follows `url` one hop at a time, up to the first missing item: the links met on the way,
+    /// and the last item reached.
+    nonisolated static func resolve(_ url: URL) -> (links: [URL], end: URL) {
         var found: [URL] = []
         var current = URL(fileURLWithPath: "/")
         var remaining = Array(url.standardizedFileURL.pathComponents.dropFirst())
@@ -105,7 +120,10 @@ final class FileWatcher {
         while !remaining.isEmpty {
             let part = remaining.removeFirst()
             if part == "." || part.isEmpty { continue }
-            if part == ".." { current.deleteLastPathComponent(); continue }
+            if part == ".." {
+                if current.path != "/" { current.deleteLastPathComponent() }
+                continue
+            }
             let next = current.appendingPathComponent(part)
             var info = stat()
             guard lstat(next.path, &info) == 0 else { break }
@@ -119,7 +137,12 @@ final class FileWatcher {
             if target.hasPrefix("/") { current = URL(fileURLWithPath: "/") }
             remaining = target.split(separator: "/").map(String.init) + remaining
         }
-        return found
+        return (found, current)
+    }
+
+    nonisolated private static func isSameItem(_ first: URL, _ second: URL) -> Bool {
+        var a = stat(), b = stat()
+        return stat(first.path, &a) == 0 && stat(second.path, &b) == 0 && a.st_dev == b.st_dev && a.st_ino == b.st_ino
     }
 
     /// `ENOTDIR`: a file took the place of a parent folder.
