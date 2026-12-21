@@ -248,13 +248,18 @@ final class DocumentIntegrityTests: XCTestCase {
     /// Paper is white whatever theme the window shows: dark text, light diagrams.
     func testExportIsDarkTextOnWhiteInDarkTheme() async throws {
         let body = "Some text to print.\n\n```mermaid\ngraph TD\n  A[Start] --> B[End]\n```\n\n```swift\nlet x = 1\n```"
-        try "# Title\n\n\(body)".write(to: url, atomically: true, encoding: .utf8)
-        try await wait { self.editor.string.hasPrefix("# Title") }
         let view = try XCTUnwrap(web)
         let coordinator = try XCTUnwrap(view.navigationDelegate as? MarkdownViewer.WebView.Coordinator)
+        // Dark before the text arrives, so the diagram is first drawn dark.
         coordinator.setThemeOverride(.dark)
+        try "# Title\n\n\(body)".write(to: url, atomically: true, encoding: .utf8)
+        try await wait { self.editor.string.hasPrefix("# Title") }
         try await wait { coordinator.settledGeneration != nil }
         try await pause()
+        // The first diagram node, in page coordinates.
+        let corner = try await view.evaluateJavaScript(
+            "(() => { const r = document.querySelector('.mermaid .node rect').getBoundingClientRect(); return [r.left, r.top + scrollY, r.width, r.height]; })()")
+        let node = try XCTUnwrap(corner as? [Double])
         let output = folder.appendingPathComponent("dark.pdf")
         try await PreviewPDF.write({ view }, to: output)
 
@@ -280,6 +285,18 @@ final class DocumentIntegrityTests: XCTestCase {
                 if luminance(x, y) < 100 { dark += 1 }
             }
         }
+        // Around the first node: its fill is light, only the label is dark. Drawn
+        // in the dark theme, most of the node was. The area is wide: the page may
+        // move a little when it is drawn again.
+        let scale = (NSPrintInfo.shared.paperSize.width - 72) / view.bounds.width
+        var nodeDark = 0, nodeTotal = 0
+        for y in Int(36 + (node[1] - 10) * scale)...Int(36 + (node[1] + node[3] + 10) * scale) {
+            for x in Int(36 + node[0] * scale)...Int(36 + (node[0] + node[2]) * scale) {
+                nodeTotal += 1
+                if luminance(x, y) < 60 { nodeDark += 1 }
+            }
+        }
+        XCTAssertLessThan(Double(nodeDark) / Double(nodeTotal), 0.15, "diagram")
         let share = Double(dark) / Double(total)
         XCTAssertGreaterThan(share, 0.001, "dark text")
         XCTAssertLessThan(share, 0.1, "light page")

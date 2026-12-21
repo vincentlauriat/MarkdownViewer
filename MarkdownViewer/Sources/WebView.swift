@@ -155,7 +155,20 @@ extension WebView {
         var settledGeneration: Int? { bundleReady && pendingRender == nil ? generation : nil }
         var themeOverride: RenderTheme = .auto
         /// Export and print put the page on white paper, whatever theme the window shows.
-        var paper = false { didSet { if paper != oldValue { applyTheme() } } }
+        /// Counted: an export and a print sheet can overlap.
+        private var paperHolds = 0
+        var paper: Bool { paperHolds > 0 }
+
+        func holdPaper() {
+            paperHolds += 1
+            if paperHolds == 1 { applyTheme() }
+        }
+
+        func releasePaper() {
+            guard paperHolds > 0 else { return }
+            paperHolds -= 1
+            if paperHolds == 0 { applyTheme() }
+        }
         private var appliedTheme: String?
         let commands: NotificationCenter
 
@@ -318,8 +331,10 @@ extension WebView {
                     log.error("setTheme failed: \(error.localizedDescription, privacy: .private)")
                 }
             }
-            // Diagrams keep the colours they were drawn with: draw them again.
-            let redraw = appliedTheme != nil && appliedTheme != theme && documentMarkdown.contains("mermaid")
+            // Diagrams keep the colours they were drawn with: draw them again
+            // when their palette changes (dark, or default for the others).
+            let redraw = appliedTheme.map { ($0 == "dark") != (theme == "dark") } == true
+                && documentMarkdown.contains("mermaid")
             appliedTheme = theme
             if redraw { flush() }
             #if os(macOS)
@@ -495,15 +510,15 @@ extension WebView {
         private func printDocument() {
             guard let webView, isActiveWebView() else { return }
             flushPending()
-            paper = true
+            holdPaper()
             webView.whenPreviewReady(includingImages: true) { [weak self, weak webView] result in
                 switch result {
                 case .success:
-                    if let self, let webView { self.presentPrintPanel(webView) } else { self?.paper = false }
+                    if let self, let webView { self.presentPrintPanel(webView) } else { self?.releasePaper() }
                 case .failure(let error):
                     // Closing the window also ends the wait: nothing to report then.
                     guard let self else { return }
-                    self.paper = false
+                    self.releasePaper()
                     #if os(macOS)
                     Task { NSApp.presentError(error) }
                     #else
@@ -525,20 +540,23 @@ extension WebView {
                             didRun: #selector(printOperationDidRun(_:success:contextInfo:)), contextInfo: nil)
             } else {
                 op.run()
-                paper = false
+                releasePaper()
             }
             #elseif os(iOS)
             let formatter = webView.viewPrintFormatter()
             let printController = UIPrintInteractionController.shared
             printController.printFormatter = formatter
-            printController.present(animated: true) { [weak self] _, _, _ in self?.paper = false }
+            // No completion when another print is already showing.
+            if !printController.present(animated: true, completionHandler: { [weak self] _, _, _ in self?.releasePaper() }) {
+                releasePaper()
+            }
             #endif
         }
 
         #if os(macOS)
         @objc private func printOperationDidRun(_: NSPrintOperation, success _: Bool,
                                                 contextInfo _: UnsafeMutableRawPointer?) {
-            paper = false
+            releasePaper()
         }
         #endif
 

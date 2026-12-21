@@ -15,8 +15,8 @@ enum PreviewPDF {
             throw CocoaError(.fileWriteUnknown)
         }
         coordinator.flushPending()
-        coordinator.paper = true
-        defer { coordinator.paper = false }
+        coordinator.holdPaper()
+        defer { coordinator.releasePaper() }
         guard let generation = coordinator.settledGeneration else { throw CocoaError(.fileWriteUnknown) }
         try await withCheckedThrowingContinuation { (next: CheckedContinuation<Void, Error>) in
             guard let web = page() else { return next.resume(throwing: CocoaError(.fileWriteUnknown)) }
