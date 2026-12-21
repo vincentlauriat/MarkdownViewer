@@ -172,6 +172,40 @@ final class FileWatcherTests: XCTestCase {
         XCTAssertEqual(seen.last, "new")
     }
 
+    func testResolveFollowsLinksOneHopAtATime() throws {
+        let fm = FileManager.default
+        // `resolvingSymlinksInPath` keeps `/var`, itself a link to `/private/var`.
+        let real = URL(fileURLWithPath: try XCTUnwrap(realpath(tempDir.path, nil).map { path in
+            defer { free(path) }
+            return String(cString: path)
+        }))
+        let folder = real.appendingPathComponent("folder")
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        let relative = real.appendingPathComponent("relative"), absolute = real.appendingPathComponent("absolute")
+        try fm.createSymbolicLink(atPath: relative.path, withDestinationPath: "folder")
+        try fm.createSymbolicLink(atPath: absolute.path, withDestinationPath: relative.path)
+        // Absolute link to a relative link, then a missing item.
+        var result = FileWatcher.resolve(absolute.appendingPathComponent("missing/doc.md"))
+        XCTAssertEqual(result.links.map(\.path), [absolute.path, relative.path])
+        XCTAssertEqual(result.end.path, folder.path)
+        // `..` in a target is taken from the folder the link sits in.
+        let up = folder.appendingPathComponent("up")
+        try fm.createSymbolicLink(atPath: up.path, withDestinationPath: "../folder/..")
+        result = FileWatcher.resolve(up.appendingPathComponent("missing.md"))
+        XCTAssertEqual(result.links.map(\.path), [up.path])
+        XCTAssertEqual(result.end.path, real.path)
+        // A loop stops, and each link is listed once.
+        let a = real.appendingPathComponent("a"), b = real.appendingPathComponent("b")
+        try fm.createSymbolicLink(atPath: a.path, withDestinationPath: "b")
+        try fm.createSymbolicLink(atPath: b.path, withDestinationPath: "a")
+        result = FileWatcher.resolve(a.appendingPathComponent("doc.md"))
+        XCTAssertEqual(result.links.map(\.path), [a.path, b.path])
+        // Nothing above the root.
+        let root = real.appendingPathComponent("root")
+        try fm.createSymbolicLink(atPath: root.path, withDestinationPath: String(repeating: "../", count: 40))
+        XCTAssertEqual(FileWatcher.resolve(root.appendingPathComponent("missing")).end.path, "/")
+    }
+
     /// A link to a folder that does not exist yet, away from the document's path: its creation is seen.
     func testBrokenLinkTargetCreatedElsewhere() async throws {
         let fm = FileManager.default

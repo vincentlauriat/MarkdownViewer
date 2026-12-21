@@ -42,11 +42,12 @@ final class FileWatcher {
     private func start() {
         let wasWaiting = waiting
         stop()
+        let resolved = Self.resolve(url)
         let fd = open(url.path, O_EVTONLY)
         if fd >= 0 {
             observe(url, fd, [.write, .delete, .rename, .extend]) { [weak self] in self?.handle(event: $0) }
             // A link pointed elsewhere sends nothing to the file it led to.
-            watchLinks { [weak self] in self?.handle(event: .delete) }
+            watchLinks(resolved.links) { [weak self] in self?.handle(event: .delete) }
             // The file is back: report it, whichever event led here.
             if wasWaiting { handle(event: []) }
             return
@@ -57,10 +58,10 @@ final class FileWatcher {
         }
         waiting = true
         // A link can be pointed elsewhere without any event in the folder it led to.
-        watchLinks { [weak self] in self?.start() }
+        watchLinks(resolved.links) { [weak self] in self?.start() }
         // A link can lead away from the document's own folders: the missing item
         // then appears in the last folder reached by following the links.
-        let reached = Self.resolve(url).end
+        let reached = resolved.end
         var lexical = url.deletingLastPathComponent()
         while lexical.pathComponents.count > 1, !FileManager.default.fileExists(atPath: lexical.path) {
             lexical.deleteLastPathComponent()
@@ -102,8 +103,8 @@ final class FileWatcher {
     }
 
     /// Watches every link met on the way to the document, including links that lead to other links.
-    private func watchLinks(_ handler: @escaping @MainActor () -> Void) {
-        for link in Self.resolve(url).links {
+    private func watchLinks(_ links: [URL], _ handler: @escaping @MainActor () -> Void) {
+        for link in links {
             let fd = open(link.path, O_EVTONLY | O_SYMLINK)
             if fd >= 0 { observe(link, fd, [.delete, .rename], link: true) { _ in handler() } }
         }
@@ -119,7 +120,10 @@ final class FileWatcher {
         while !remaining.isEmpty {
             let part = remaining.removeFirst()
             if part == "." || part.isEmpty { continue }
-            if part == ".." { current.deleteLastPathComponent(); continue }
+            if part == ".." {
+                if current.path != "/" { current.deleteLastPathComponent() }
+                continue
+            }
             let next = current.appendingPathComponent(part)
             var info = stat()
             guard lstat(next.path, &info) == 0 else { break }
