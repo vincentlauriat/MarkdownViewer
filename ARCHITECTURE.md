@@ -215,6 +215,7 @@ MarkdownViewerQL/                — extension Quick Look (macOS, v0.8)
 1. `Cmd+P` (commande menu) poste `.printActiveDocument`
 2. Le Coordinator construit un `NSPrintInfo`, demande à `webView.printOperation(with:)` un `NSPrintOperation`, le run modal contre la fenêtre active
 3. La dialog d'impression macOS native gère "Save as PDF" via le menu PDF standard — pas de code en plus
+4. Le papier est toujours clair : l'impression et *Exporter en PDF…* activent `Coordinator.paper`, qui applique le thème GitHub Light à la page (et redessine les diagrammes Mermaid) jusqu'à la fermeture de la feuille d'impression ou la fin de l'export, puis remet le thème de la fenêtre
 
 ## Points d'attention
 

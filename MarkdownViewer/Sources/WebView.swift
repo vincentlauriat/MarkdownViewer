@@ -154,6 +154,9 @@ extension WebView {
         private var stops = 0
         var settledGeneration: Int? { bundleReady && pendingRender == nil ? generation : nil }
         var themeOverride: RenderTheme = .auto
+        /// Export and print put the page on white paper, whatever theme the window shows.
+        var paper = false { didSet { if paper != oldValue { applyTheme() } } }
+        private var appliedTheme: String?
         let commands: NotificationCenter
 
         init(commands: NotificationCenter) {
@@ -288,14 +291,15 @@ extension WebView {
             // Force the view appearance for non-auto themes so the CSS
             // prefers-color-scheme media queries (github-markdown.css
             // palettes) agree with the requested theme.
+            let requested = paper ? RenderTheme.light : themeOverride
             #if os(macOS)
-            if let forceDark = themeOverride.forcesDarkAppearance {
+            if let forceDark = requested.forcesDarkAppearance {
                 webView.appearance = NSAppearance(named: forceDark ? .darkAqua : .aqua)
             } else {
                 webView.appearance = nil
             }
             #elseif os(iOS)
-            if let forceDark = themeOverride.forcesDarkAppearance {
+            if let forceDark = requested.forcesDarkAppearance {
                 webView.overrideUserInterfaceStyle = forceDark ? .dark : .light
             } else {
                 webView.overrideUserInterfaceStyle = .unspecified
@@ -308,12 +312,16 @@ extension WebView {
                 return webView.traitCollection.userInterfaceStyle == .dark
                 #endif
             }()
-            let theme = themeOverride.cssName(systemIsDark: systemIsDark)
+            let theme = requested.cssName(systemIsDark: systemIsDark)
             webView.evaluateJavaScript("window.setTheme && window.setTheme('\(theme)')") { _, error in
                 if let error {
                     log.error("setTheme failed: \(error.localizedDescription, privacy: .private)")
                 }
             }
+            // Diagrams keep the colours they were drawn with: draw them again.
+            let redraw = appliedTheme != nil && appliedTheme != theme && documentMarkdown.contains("mermaid")
+            appliedTheme = theme
+            if redraw { flush() }
             #if os(macOS)
             // Match the opaque overscroll area to the page CSS background
             // (#ffffff light / #0d1117 dark / #f4ecd8 sepia) so the
@@ -369,6 +377,7 @@ extension WebView {
         func webView(_ webView: WKWebView, didFinish _: WKNavigation!) {
             guard webView === self.webView else { return }
             bundleReady = true
+            appliedTheme = nil
             applyReadingStyle()
             applyTheme()
             flush()
@@ -486,13 +495,15 @@ extension WebView {
         private func printDocument() {
             guard let webView, isActiveWebView() else { return }
             flushPending()
+            paper = true
             webView.whenPreviewReady(includingImages: true) { [weak self, weak webView] result in
                 switch result {
                 case .success:
-                    if let self, let webView { self.presentPrintPanel(webView) }
+                    if let self, let webView { self.presentPrintPanel(webView) } else { self?.paper = false }
                 case .failure(let error):
                     // Closing the window also ends the wait: nothing to report then.
-                    guard self != nil else { return }
+                    guard let self else { return }
+                    self.paper = false
                     #if os(macOS)
                     Task { NSApp.presentError(error) }
                     #else
@@ -510,17 +521,26 @@ extension WebView {
             let op = webView.printOperation(with: info)
             op.view?.frame = NSRect(x: 0, y: 0, width: 800, height: 1100)
             if let window = webView.window {
-                op.runModal(for: window, delegate: nil, didRun: nil, contextInfo: nil)
+                op.runModal(for: window, delegate: self,
+                            didRun: #selector(printOperationDidRun(_:success:contextInfo:)), contextInfo: nil)
             } else {
                 op.run()
+                paper = false
             }
             #elseif os(iOS)
             let formatter = webView.viewPrintFormatter()
             let printController = UIPrintInteractionController.shared
             printController.printFormatter = formatter
-            printController.present(animated: true, completionHandler: nil)
+            printController.present(animated: true) { [weak self] _, _, _ in self?.paper = false }
             #endif
         }
+
+        #if os(macOS)
+        @objc private func printOperationDidRun(_: NSPrintOperation, success _: Bool,
+                                                contextInfo _: UnsafeMutableRawPointer?) {
+            paper = false
+        }
+        #endif
 
         #if os(macOS)
         private func exportPDF() {

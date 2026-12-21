@@ -174,9 +174,10 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] TestFlight Mac : cible `MarkdownViewerMAS` envoyée (PR #31)
 - [x] TestFlight : groupe interne « Interne » créé, builds iOS et Mac 12 dedans
 - [x] TestFlight : Vincent ajouté comme testeur du groupe « Interne » (nouvelle fiche par l'API)
-- [ ] TestFlight Mac : vérifier export PDF, impression et app par défaut dans le build installé
+- [x] Export PDF : texte sombre sur fond blanc quel que soit le thème de la fenêtre (retour de Vincent sur TestFlight 15 : l'export reprenait le fond noir), impression comprise (2026-12-22)
+- [ ] TestFlight Mac : vérifier impression et app par défaut dans le build installé
 - [x] Avant une sortie sur l'App Store : « What's New » et l'aide renvoient vers GitHub, où se trouve le DMG (copie App Store : aide → lauriat.fr, sans « What's New »)
-- [ ] iOS : un fichier ouvert de l'extérieur alors que l'app est déjà sur son accueil ne s'affiche pas (simulateur iOS 27.2 ; une app `DocumentGroup` minimale fait pareil). À vérifier sur un vrai iPhone
+- [x] iOS : un fichier ouvert de l'extérieur alors que l'app est déjà sur son accueil ne s'affiche pas (simulateur iOS 27.2 ; une app `DocumentGroup` minimale fait pareil). À vérifier sur un vrai iPhone — fonctionne sur l'iPhone de Vincent, TestFlight 15 (2026-12-22)
 - [x] FileWatcher (relecture PR #40) : surveiller aussi les dossiers au-dessus du dossier atteint par un lien (2026-12-21)
 - [x] FileWatcher (relecture PR #45, faible) : dans une chaîne `lien1 → /A/B/lien2 → …`, les dossiers au-dessus des liens intermédiaires (`/A/B`) sont surveillés pendant l'attente (2026-12-21)
 - [ ] FileWatcher (relecture PR #45, faible) : un dossier créé entre `open` et l'enregistrement de la source pourrait être manqué. Possible à la lecture du code, non reproduit en 10 essais (2026-12-21) ; le gestionnaire d'enregistrement pourrait comparer `resolve(url).end`
@@ -187,10 +188,10 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] Imprimer ou exporter en PDF pendant un rendu bloqué garde l'ancien processus en vie (l'appel en attente retient la vue)
 - [x] Interrompre un rendu qui ne se termine pas (remplacer la WKWebView bloquée)
 - [x] lauriat.fr : compléter la page MarkdownViewer (marché, concurrents, gains, description technique) — lauriat.fr PR #78
-- [ ] lauriat.fr : envoi FTP de la page complétée et passée en 0.14.2 (Vincent, depuis origin/main, après la PR #83)
+- [x] lauriat.fr : page 0.14.2 en ligne, identique à origin/main `bae06c7` (2026-12-22)
 - [x] v0.14.1 (build 14) publiée : DMG notarisé (Accepted, agrafé, spctl OK), release GitHub, appcast (PR #42), page lauriat.fr (PR #80) (2026-12-21)
 - [x] v0.14.2 (build 15) publiée : DMG notarisé (Accepted, agrafé, spctl OK), release GitHub, appcast, page lauriat.fr (PR #83) (2026-12-21)
-- [ ] Mise à jour Sparkle 0.13.0 → 0.14.2 à vérifier par Vincent (« Check for Updates… » dans la copie de /Applications)
+- [x] Mise à jour Sparkle 0.13.0 → 0.14.2 confirmée par Vincent (« Check for Updates… » dans la copie de /Applications)
 
 ## Dette technique & qualité (identifiée le 2026-07-02, socle livré le 2026-07-02 — branch `chore/quality-foundation`)
 

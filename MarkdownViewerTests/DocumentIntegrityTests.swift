@@ -245,6 +245,50 @@ final class DocumentIntegrityTests: XCTestCase {
         }
     }
 
+    /// Paper is white whatever theme the window shows: dark text, light diagrams.
+    func testExportIsDarkTextOnWhiteInDarkTheme() async throws {
+        let body = "Some text to print.\n\n```mermaid\ngraph TD\n  A[Start] --> B[End]\n```\n\n```swift\nlet x = 1\n```"
+        try "# Title\n\n\(body)".write(to: url, atomically: true, encoding: .utf8)
+        try await wait { self.editor.string.hasPrefix("# Title") }
+        let view = try XCTUnwrap(web)
+        let coordinator = try XCTUnwrap(view.navigationDelegate as? MarkdownViewer.WebView.Coordinator)
+        coordinator.setThemeOverride(.dark)
+        try await wait { coordinator.settledGeneration != nil }
+        try await pause()
+        let output = folder.appendingPathComponent("dark.pdf")
+        try await PreviewPDF.write({ view }, to: output)
+
+        let page = try XCTUnwrap(PDFDocument(url: output)?.page(at: 0))
+        let size = page.bounds(for: .mediaBox).size
+        let width = Int(size.width), height = Int(size.height)
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let context = try XCTUnwrap(CGContext(
+            data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(CGColor(red: 0.5, green: 0.5, blue: 0.5, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        context.drawPDFPage(try XCTUnwrap(page.pageRef))
+        func luminance(_ x: Int, _ y: Int) -> Int {
+            let i = (y * width + x) * 4  // row 0 is the top of the page
+            return (Int(pixels[i]) + Int(pixels[i + 1]) + Int(pixels[i + 2])) / 3
+        }
+        // Mostly light, with some dark text. In the dark theme, 73% of it was dark.
+        var dark = 0, total = 0
+        for y in stride(from: 40, to: height / 2, by: 2) {
+            for x in stride(from: 40, to: width - 40, by: 2) {
+                total += 1
+                if luminance(x, y) < 100 { dark += 1 }
+            }
+        }
+        let share = Double(dark) / Double(total)
+        XCTAssertGreaterThan(share, 0.001, "dark text")
+        XCTAssertLessThan(share, 0.1, "light page")
+        // The window keeps its theme.
+        try await wait { coordinator.settledGeneration != nil }
+        let theme = try await view.evaluateJavaScript("document.body.dataset.theme") as? String
+        XCTAssertEqual(theme, "dark")
+    }
+
     /// Press the sheet's default button, "Keep My Edits".
     private func keepEdits() throws {
         let sheet = try XCTUnwrap(window?.sheets.first)
