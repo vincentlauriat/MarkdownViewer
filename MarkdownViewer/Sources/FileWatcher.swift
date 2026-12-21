@@ -94,14 +94,17 @@ final class FileWatcher {
                 unreadable = true
             }
         }
-        // Folders above `reached` send it no event when they are renamed or removed: watch them too.
+        // Folders above `reached` and above each link send them no event when they are
+        // renamed or removed: watch them too.
         if let id = FileID(path: reached.path) { watched.insert(id) }
-        var above = reached
-        while above.pathComponents.count > 1 {
-            above.deleteLastPathComponent()
-            guard let id = FileID(path: above.path), watched.insert(id).inserted else { continue }
-            let fd = open(above.path, O_EVTONLY)
-            if fd >= 0 { observe(above, fd, [.delete, .rename]) { [weak self] _ in self?.start() } }
+        for item in [reached] + resolved.links {
+            var above = item
+            while above.pathComponents.count > 1 {
+                above.deleteLastPathComponent()
+                guard let id = FileID(path: above.path), watched.insert(id).inserted else { continue }
+                let fd = open(above.path, O_EVTONLY)
+                if fd >= 0 { observe(above, fd, [.delete, .rename]) { [weak self] _ in self?.start() } }
+            }
         }
         guard unreadable else { return }
         poll = Task { [weak self] in
