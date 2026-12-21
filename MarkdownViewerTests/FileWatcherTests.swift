@@ -253,7 +253,7 @@ final class FileWatcherTests: XCTestCase {
         XCTAssertEqual(seen.last, "back")
     }
 
-    /// The folder holding a link in the middle of a chain is replaced: the new link is followed.
+    /// A folder above a link in the middle of a chain is replaced: the new link is followed.
     func testFolderAboveMiddleLinkReplaced() async throws {
         let fm = FileManager.default
         let box = tempDir.appendingPathComponent("hub/box")
@@ -272,7 +272,8 @@ final class FileWatcherTests: XCTestCase {
         }
         defer { watcher.stop() }
         try await Task.sleep(nanoseconds: 300_000_000)
-        try fm.moveItem(at: box, to: tempDir.appendingPathComponent("hub/gone"))
+        // Two levels above the link, and on neither the document's path nor the target's.
+        try fm.moveItem(at: tempDir.appendingPathComponent("hub"), to: tempDir.appendingPathComponent("gone"))
         try fm.createDirectory(at: box, withIntermediateDirectories: true)
         try fm.createSymbolicLink(at: middle, withDestinationURL: fresh)
         try await Task.sleep(nanoseconds: 300_000_000)
