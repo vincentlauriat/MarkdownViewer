@@ -45,6 +45,8 @@ final class FileWatcher {
         let fd = open(url.path, O_EVTONLY)
         if fd >= 0 {
             observe(url, fd, [.write, .delete, .rename, .extend]) { [weak self] in self?.handle(event: $0) }
+            // A link pointed elsewhere sends nothing to the file it led to.
+            watchLinks { [weak self] in self?.handle(event: .delete) }
             // The file is back: report it, whichever event led here.
             if wasWaiting { handle(event: []) }
             return
@@ -54,6 +56,8 @@ final class FileWatcher {
             return
         }
         waiting = true
+        // A link can be pointed elsewhere without any event in the folder it led to.
+        watchLinks { [weak self] in self?.start() }
         // Entries appear in the closest existing folder. Folders above it send
         // it no event when they are renamed or removed, so watch those too.
         var missing = url
@@ -62,14 +66,6 @@ final class FileWatcher {
         var unreadable = false
         while folder.pathComponents.count > 1 {
             folder.deleteLastPathComponent()
-            // A link can be pointed elsewhere without any event in the folder it led to.
-            var info = stat()
-            if lstat(folder.path, &info) == 0, info.st_mode & S_IFMT == S_IFLNK {
-                let link = open(folder.path, O_EVTONLY | O_SYMLINK)
-                if link >= 0 {
-                    observe(folder, link, [.delete, .rename], link: true) { [weak self] _ in self?.start() }
-                }
-            }
             let fd = open(folder.path, O_EVTONLY)
             if fd >= 0 {
                 let closest = !found
@@ -90,6 +86,40 @@ final class FileWatcher {
                 if FileManager.default.fileExists(atPath: self.url.path) { self.start(); return }
             }
         }
+    }
+
+    /// Watches every link met on the way to the document, including links that lead to other links.
+    private func watchLinks(_ handler: @escaping @MainActor () -> Void) {
+        for link in Self.links(on: url) {
+            let fd = open(link.path, O_EVTONLY | O_SYMLINK)
+            if fd >= 0 { observe(link, fd, [.delete, .rename], link: true) { _ in handler() } }
+        }
+    }
+
+    /// The links met while resolving `url`, one hop at a time, up to the first missing item.
+    nonisolated static func links(on url: URL) -> [URL] {
+        var found: [URL] = []
+        var current = URL(fileURLWithPath: "/")
+        var remaining = Array(url.standardizedFileURL.pathComponents.dropFirst())
+        var hops = 0
+        while !remaining.isEmpty {
+            let part = remaining.removeFirst()
+            if part == "." || part.isEmpty { continue }
+            if part == ".." { current.deleteLastPathComponent(); continue }
+            let next = current.appendingPathComponent(part)
+            var info = stat()
+            guard lstat(next.path, &info) == 0 else { break }
+            guard info.st_mode & S_IFMT == S_IFLNK else { current = next; continue }
+            hops += 1
+            // The system gives up on loops at MAXSYMLINKS (32) hops.
+            guard hops <= 32, let target = try? FileManager.default.destinationOfSymbolicLink(atPath: next.path)
+            else { break }
+            // A loop or a repeated link is watched once.
+            if !found.contains(next) { found.append(next) }
+            if target.hasPrefix("/") { current = URL(fileURLWithPath: "/") }
+            remaining = target.split(separator: "/").map(String.init) + remaining
+        }
+        return found
     }
 
     /// `ENOTDIR`: a file took the place of a parent folder.
