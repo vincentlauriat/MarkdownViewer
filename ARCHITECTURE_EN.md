@@ -218,7 +218,7 @@ MarkdownViewerQL/                — Quick Look preview extension (macOS, v0.8)
   - 3 MB: 7 to 13 s, then 6 to 14 s;
   - 100 local images: 2 s to open; a 100-page PDF export in 3.3 s.
 
-  The outline menu holds at most 200 entries (`MarkdownOutline.menuEntries`): the top heading levels that fit, or the first 200, then "N more headings". With one entry per heading, a 3 MB file froze the window for 2 to 6 s each time SwiftUI rebuilt the menu; capped, the longest freeze is about 0.3 s.
+  The outline menu holds at most 200 entries (`MarkdownOutline.menuEntries`): every heading of the top levels that fit, completed with the first headings of the next level in document order, then "N more headings". With one entry per heading, a 3 MB file froze the window for 2 to 6 s each time SwiftUI rebuilt the menu; capped, the longest freeze is about 0.3 s.
 - **Cross-platform**: keep `AppKit` imports out of the model layer. `MarkdownDocument` and `FileWatcher` are already AppKit-free; the iOS port mostly needs a UIKit-flavoured `WebView` wrapper and a redesigned `FindBar` for compact width classes.
 - **XcodeGen `resources:`**: there is *no* top-level `resources:` key. Resources go inside `sources:` with `buildPhase: resources`. Misconfiguring this silently produces an `.app` bundle without any `Contents/Resources/`.
 - **Swift 6 concurrency + `NotificationCenter`**: the closure passed to `addObserver` does *not* inherit `@MainActor` from the calling context. The `observe(_:action:)` helper types its parameter as `@escaping @MainActor @Sendable (Notification) -> Void` so the inference flows down to call sites without forcing `@MainActor in` everywhere.

@@ -230,7 +230,7 @@ MarkdownViewerQL/                — extension Quick Look (macOS, v0.8)
   - 3 MB : 7 à 13 s, puis 6 à 14 s ;
   - 100 images locales : 2 s à l'ouverture ; export PDF de 100 pages en 3,3 s.
 
-  Le menu Plan contient au plus 200 entrées (`MarkdownOutline.menuEntries`) : les niveaux de titre les plus hauts qui tiennent, ou les 200 premiers titres, puis « N autres titres ». Avec une entrée par titre, un fichier de 3 MB figeait la fenêtre 2 à 6 s à chaque reconstruction du menu par SwiftUI ; limité, le plus long blocage est d'environ 0,3 s.
+  Le menu Plan contient au plus 200 entrées (`MarkdownOutline.menuEntries`) : tous les titres des niveaux les plus hauts qui tiennent, complétés par les premiers titres du niveau suivant dans l'ordre du document, puis « N autres titres ». Avec une entrée par titre, un fichier de 3 MB figeait la fenêtre 2 à 6 s à chaque reconstruction du menu par SwiftUI ; limité, le plus long blocage est d'environ 0,3 s.
 - **Cross-platform** : garder les imports `AppKit` hors de la couche modèle. `MarkdownDocument` et `FileWatcher` sont déjà AppKit-free ; le port iOS demande surtout un wrapper `WebView` UIKit-flavoured et un `FindBar` redesigné pour les compact width classes.
 - **`resources:` dans XcodeGen** : il n'y a *pas* de clé top-level `resources:`. Les ressources vont dans `sources:` avec `buildPhase: resources`. Mal configurer ça produit un `.app` sans `Contents/Resources/` (sans erreur).
 - **Swift 6 concurrency + `NotificationCenter`** : la closure passée à `addObserver` n'hérite *pas* du `@MainActor` du contexte appelant. Le helper `observe(_:action:)` type son paramètre `@escaping @MainActor @Sendable (Notification) -> Void` pour que l'inférence se propage aux call sites sans `@MainActor in` partout.

@@ -22,19 +22,27 @@ enum MarkdownOutline {
     /// A menu with thousands of items freezes the window each time SwiftUI rebuilds it.
     static let menuLimit = 200
 
-    /// The headings the outline menu shows: the top levels that fit in `limit`,
-    /// or the first `limit` headings when even the top level does not fit.
+    /// The headings the outline menu shows: every heading of the top levels that fit
+    /// in `limit`, then the first headings of the next level, in document order.
     static func menuEntries(_ headings: [OutlineHeading], limit: Int = menuLimit)
         -> (shown: [OutlineHeading], hidden: Int) {
+        let limit = max(0, limit)
         guard headings.count > limit else { return (headings, 0) }
         let levels = Set(headings.map(\.level)).sorted()
-        var shown: [OutlineHeading] = []
+        // The deepest level whose headings, with those above, all fit.
+        var deepest: Int?
         for level in levels {
-            let candidate = headings.filter { $0.level <= level }
-            guard candidate.count <= limit else { break }
-            shown = candidate
+            guard headings.filter({ $0.level <= level }).count <= limit else { break }
+            deepest = level
         }
-        if shown.isEmpty { shown = Array(headings.prefix(limit)) }
+        let next = levels.first { level in deepest.map { level > $0 } ?? true }
+        var room = limit - headings.filter { heading in deepest.map { heading.level <= $0 } ?? false }.count
+        let shown = headings.filter { heading in
+            if let deepest, heading.level <= deepest { return true }
+            guard heading.level == next, room > 0 else { return false }
+            room -= 1
+            return true
+        }
         return (shown, headings.count - shown.count)
     }
 
