@@ -114,7 +114,8 @@ final class FileWatcher {
             // The system gives up on loops at MAXSYMLINKS (32) hops.
             guard hops <= 32, let target = try? FileManager.default.destinationOfSymbolicLink(atPath: next.path)
             else { break }
-            found.append(next)
+            // A loop or a repeated link is watched once.
+            if !found.contains(next) { found.append(next) }
             if target.hasPrefix("/") { current = URL(fileURLWithPath: "/") }
             remaining = target.split(separator: "/").map(String.init) + remaining
         }
