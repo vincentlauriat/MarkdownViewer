@@ -78,10 +78,12 @@ final class FileWatcher {
         var folder = missing
         var found = false
         var unreadable = false
+        var watched: Set<FileID> = []
         while folder.pathComponents.count > 1 {
             folder.deleteLastPathComponent()
             let fd = open(folder.path, O_EVTONLY)
             if fd >= 0 {
+                if let id = FileID(fd) { watched.insert(id) }
                 let closest = !found
                 found = true
                 observe(folder, fd, closest ? [.write, .delete, .rename, .extend] : [.delete, .rename],
@@ -91,6 +93,15 @@ final class FileWatcher {
             } else if !found {
                 unreadable = true
             }
+        }
+        // The same holds above the folder a link leads to.
+        if let id = FileID(path: reached.path) { watched.insert(id) }
+        var above = reached
+        while above.pathComponents.count > 1 {
+            above.deleteLastPathComponent()
+            guard let id = FileID(path: above.path), watched.insert(id).inserted else { continue }
+            let fd = open(above.path, O_EVTONLY)
+            if fd >= 0 { observe(above, fd, [.delete, .rename]) { [weak self] _ in self?.start() } }
         }
         guard unreadable else { return }
         poll = Task { [weak self] in
@@ -143,6 +154,26 @@ final class FileWatcher {
     nonisolated private static func isSameItem(_ first: URL, _ second: URL) -> Bool {
         var a = stat(), b = stat()
         return stat(first.path, &a) == 0 && stat(second.path, &b) == 0 && a.st_dev == b.st_dev && a.st_ino == b.st_ino
+    }
+
+    /// Identifies an item on disk, whatever the path used to reach it.
+    private struct FileID: Hashable {
+        let device: dev_t
+        let inode: ino_t
+
+        init?(_ fd: Int32) {
+            var info = stat()
+            guard fstat(fd, &info) == 0 else { return nil }
+            device = info.st_dev
+            inode = info.st_ino
+        }
+
+        init?(path: String) {
+            var info = stat()
+            guard stat(path, &info) == 0 else { return nil }
+            device = info.st_dev
+            inode = info.st_ino
+        }
     }
 
     /// `ENOTDIR`: a file took the place of a parent folder.

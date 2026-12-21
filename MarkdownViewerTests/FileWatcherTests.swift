@@ -228,6 +228,31 @@ final class FileWatcherTests: XCTestCase {
         XCTAssertEqual(seen.last, "back")
     }
 
+    /// A folder above the one a broken link reaches is replaced: the new tree is followed.
+    func testFolderAboveBrokenLinkTargetReplaced() async throws {
+        let fm = FileManager.default
+        let other = tempDir.appendingPathComponent("other")
+        let target = other.appendingPathComponent("top/middle/missing")
+        try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let link = tempDir.appendingPathComponent("link")
+        try fm.createSymbolicLink(atPath: link.path, withDestinationPath: target.path)
+        let url = link.appendingPathComponent("doc.md")
+        var seen: [String] = []
+        let watcher = FileWatcher(url: url) {
+            if let text = try? String(contentsOf: url, encoding: .utf8) { seen.append(text) }
+        }
+        defer { watcher.stop() }
+        try await Task.sleep(nanoseconds: 300_000_000)
+        // Nothing above `middle` is on the document's own path.
+        try fm.moveItem(at: other.appendingPathComponent("top"), to: other.appendingPathComponent("old"))
+        try await Task.sleep(nanoseconds: 300_000_000)
+        try fm.createDirectory(at: target, withIntermediateDirectories: true)
+        try await Task.sleep(nanoseconds: 300_000_000)
+        try "back".write(to: target.appendingPathComponent("doc.md"), atomically: true, encoding: .utf8)
+        for _ in 0..<60 where seen.last != "back" { try await Task.sleep(nanoseconds: 50_000_000) }
+        XCTAssertEqual(seen.last, "back")
+    }
+
     /// The document is opened through two links: pointing the second one at another file is a change.
     func testChainedLinkPointedElsewhereWhileOpen() async throws {
         let fm = FileManager.default
