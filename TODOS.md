@@ -179,7 +179,8 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [ ] FileWatcher : liens symboliques en chaîne, seul le lien du chemin est surveillé
 - [x] Imprimer ou exporter en PDF pendant un rendu bloqué garde l'ancien processus en vie (l'appel en attente retient la vue)
 - [x] Interrompre un rendu qui ne se termine pas (remplacer la WKWebView bloquée)
-- [ ] lauriat.fr : compléter la page MarkdownViewer (marché, concurrents, gains, description technique)
+- [x] lauriat.fr : compléter la page MarkdownViewer (marché, concurrents, gains, description technique) — lauriat.fr PR #78
+- [ ] lauriat.fr : envoi FTP de la page complétée (Vincent, depuis origin/main `557eef4`)
 
 ## Dette technique & qualité (identifiée le 2026-07-02, socle livré le 2026-07-02 — branch `chore/quality-foundation`)
 
