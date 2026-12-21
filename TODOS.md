@@ -147,7 +147,8 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] `release.sh` : construire le DMG hors de `release/` et ne l'y déplacer qu'après notarisation et signature Sparkle vérifiées
 - [x] `release.sh` : exiger `status: Accepted`, lancer `spctl` sur l'app du DMG, refuser un `CFBundleVersion` qui n'augmente pas
 - [x] Formules : markdown-it retirait des `\` avant KaTeX (`\\` des matrices et `\,` perdus) ; extraire les formules avant l'analyse Markdown
-- [ ] CI : rendre `testExternalSaveUpdatesOnlyItsDocumentWindow` insensible au verrou du cache Metal (`flock` dans `MTLCompilerFSCache`, machines GitHub)
+- [x] CI : `testExternalSaveUpdatesOnlyItsDocumentWindow` ouvre ses fenêtres une par une ; des processus web lancés ensemble se partageaient un emplacement du cache des shaders Metal et l'un attendait son verrou sans fin (60/60 passages sur 3 machines GitHub, 2026-12-21)
+- [ ] Question ouverte : un utilisateur sous macOS 15 qui ouvre plusieurs fichiers d'un coup peut-il voir un aperçu bloqué par cette collision ? Non observé ; sur le Mac de Vincent (macOS 27), les processus web de l'app n'ont pas de cache Metal
 - [x] iPhone et iPad : le menu Rename prenait les touches du sélecteur de mode, impossible de passer en Source ; sélecteur déplacé dans la barre du bas (2026-12-20)
 - [x] iPad en paysage : Split disparaissait, une bande réservée au bord de l'écran étant prise pour une pliure (2026-12-20)
 - [-] iOS : écran blanc au retour à l'aperçu, vu seulement en Debug sur simulateur ; Vincent ne le voit pas sur son iPhone Duo (2026-12-20)
