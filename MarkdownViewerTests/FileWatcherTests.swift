@@ -234,15 +234,6 @@ extension FileWatcherTests {
     func testExternalSaveUpdatesOnlyItsDocumentWindow() async throws {
         var documents: [NSDocument] = []
         defer { documents.forEach { $0.close() } }
-        for index in 0..<5 {
-            let url = tempDir.appendingPathComponent("window-\(index).md")
-            try "# Title \(index)".write(to: url, atomically: true, encoding: .utf8)
-            let (document, _) = try await NSDocumentController.shared.openDocument(
-                withContentsOf: url, display: true
-            )
-            documents.append(document)
-        }
-
         func preview(_ view: NSView) -> WKWebView? {
             if let web = view as? WKWebView { return web }
             for child in view.subviews {
@@ -267,8 +258,19 @@ extension FileWatcherTests {
             XCTAssertEqual(actual, expected)
         }
 
+        // One window at a time: web processes that start together can share a slot of the
+        // Metal shader cache on GitHub's macOS 15 machines, and one then waits on its lock forever.
+        // Spacing the starts makes that collision unlikely (60 of 60 runs passed), not impossible.
+        for index in 0..<5 {
+            let url = tempDir.appendingPathComponent("window-\(index).md")
+            try "# Title \(index)".write(to: url, atomically: true, encoding: .utf8)
+            let (document, _) = try await NSDocumentController.shared.openDocument(
+                withContentsOf: url, display: true
+            )
+            documents.append(document)
+            try await waitForHeadings((0...index).map { "Title \($0)" })
+        }
         var expected = (0..<5).map { "Title \($0)" }
-        try await waitForHeadings(expected)
         let url = try XCTUnwrap(documents[1].fileURL)
         let root = try XCTUnwrap(documents[1].windowControllers.first?.window?.contentView)
         let coordinator = try XCTUnwrap(preview(root)?.navigationDelegate as? MarkdownViewer.WebView.Coordinator)
