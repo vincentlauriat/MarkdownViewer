@@ -183,7 +183,9 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] Imprimer ou exporter en PDF pendant un rendu bloqué garde l'ancien processus en vie (l'appel en attente retient la vue)
 - [x] Interrompre un rendu qui ne se termine pas (remplacer la WKWebView bloquée)
 - [x] lauriat.fr : compléter la page MarkdownViewer (marché, concurrents, gains, description technique) — lauriat.fr PR #78
-- [ ] lauriat.fr : envoi FTP de la page complétée (Vincent, depuis origin/main `557eef4`)
+- [ ] lauriat.fr : envoi FTP de la page complétée et passée en 0.14.1 (Vincent, depuis origin/main `52a93a7`)
+- [x] v0.14.1 (build 14) publiée : DMG notarisé (Accepted, agrafé, spctl OK), release GitHub, appcast (PR #42), page lauriat.fr (PR #80) (2026-12-21)
+- [ ] Mise à jour Sparkle 0.13.0 → 0.14.1 à vérifier par Vincent (« Check for Updates… » dans la copie de /Applications)
 
 ## Dette technique & qualité (identifiée le 2026-07-02, socle livré le 2026-07-02 — branch `chore/quality-foundation`)
 
