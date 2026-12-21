@@ -17,6 +17,35 @@ struct OutlineHeading: Identifiable, Sendable {
 /// frontmatter, fenced code, indented code and headings nested inside blockquotes
 /// or list items are excluded on both sides so the indices never desync.
 enum MarkdownOutline {
+    // MARK: - Menu
+
+    /// A menu with thousands of items freezes the window each time SwiftUI rebuilds it.
+    static let menuLimit = 200
+
+    /// The headings the outline menu shows: every heading of the top levels that fit
+    /// in `limit`, then the first headings of the next level, in document order.
+    static func menuEntries(_ headings: [OutlineHeading], limit: Int = menuLimit)
+        -> (shown: [OutlineHeading], hidden: Int) {
+        let limit = max(0, limit)
+        guard headings.count > limit else { return (headings, 0) }
+        let levels = Set(headings.map(\.level)).sorted()
+        // The deepest level whose headings, with those above, all fit.
+        var deepest: Int?
+        for level in levels {
+            guard headings.filter({ $0.level <= level }).count <= limit else { break }
+            deepest = level
+        }
+        let next = levels.first { level in deepest.map { level > $0 } ?? true }
+        var room = limit - headings.filter { heading in deepest.map { heading.level <= $0 } ?? false }.count
+        let shown = headings.filter { heading in
+            if let deepest, heading.level <= deepest { return true }
+            guard heading.level == next, room > 0 else { return false }
+            room -= 1
+            return true
+        }
+        return (shown, headings.count - shown.count)
+    }
+
     // MARK: - Frontmatter
 
     static func stripFrontmatter(_ text: String) -> String {

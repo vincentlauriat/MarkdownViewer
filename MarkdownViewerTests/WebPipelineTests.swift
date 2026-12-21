@@ -106,4 +106,34 @@ final class DocumentReloadTests: XCTestCase {
         }
         XCTAssertEqual(MarkdownOutline.stripFrontmatter("---\n---\n# Body\n---\n"), "# Body\n---\n")
     }
+
+    func testOutlineMenuKeepsTheTopLevelsThatFit() {
+        func headings(_ levels: [Int]) -> [OutlineHeading] {
+            levels.enumerated().map { OutlineHeading(id: $0.offset, level: $0.element, title: "\($0.offset)") }
+        }
+        // Within the limit: everything.
+        var result = MarkdownOutline.menuEntries(headings([1, 2, 3]), limit: 3)
+        XCTAssertEqual(result.shown.map(\.id), [0, 1, 2])
+        XCTAssertEqual(result.hidden, 0)
+        // Levels 1 and 2 fit, level 3 does not: ids stay those of the document.
+        let mixed = headings([1, 2, 3, 3, 2, 3, 3, 1, 2, 3])
+        result = MarkdownOutline.menuEntries(mixed, limit: 5)
+        XCTAssertEqual(result.shown.map(\.id), [0, 1, 4, 7, 8])
+        XCTAssertEqual(result.hidden, 5)
+        // Even the top level does not fit: the first ones, in order.
+        result = MarkdownOutline.menuEntries(headings(Array(repeating: 2, count: 7)), limit: 4)
+        XCTAssertEqual(result.shown.map(\.id), [0, 1, 2, 3])
+        XCTAssertEqual(result.hidden, 3)
+        // One title, then many sections: the title and as many sections as fit.
+        result = MarkdownOutline.menuEntries(headings([1] + Array(repeating: 2, count: 300)), limit: 200)
+        XCTAssertEqual(result.shown.count, 200)
+        XCTAssertEqual(result.shown.first?.level, 1)
+        XCTAssertEqual(result.shown.last?.id, 199)
+        XCTAssertEqual(result.hidden, 101)
+        // Levels that are not contiguous: h2 first, then h4 in order.
+        result = MarkdownOutline.menuEntries(headings([2, 4, 4, 2, 4]), limit: 3)
+        XCTAssertEqual(result.shown.map(\.id), [0, 1, 3])
+        // A negative limit is an empty menu, not a crash.
+        XCTAssertEqual(MarkdownOutline.menuEntries(headings([1, 2]), limit: -1).shown.count, 0)
+    }
 }

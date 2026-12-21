@@ -212,7 +212,13 @@ MarkdownViewerQL/                — Quick Look preview extension (macOS, v0.8)
 - **Blocked render**: a render that blocks the page for 15 s is detected from Swift, because the page no longer answers. Releasing the `WKWebView` ends its process; a new one shows plain text. Quick Look gives up after 10 s and uses a native text view.
 - **Dependencies**: web libraries are pinned by SHA-256 and Sparkle by exact version. `Scripts/audit-dependencies.py` checks them against osv.dev every week and when they change. It does not see the DOMPurify copy inside Mermaid (3.4.12 in Mermaid 11.17.2): its open advisories need `IN_PLACE`, `SAFE_FOR_TEMPLATES` or XHTML parsing, which Mermaid does not enable and a document cannot turn on. Review this again at each Mermaid update.
 - **Local relative images**: must be resolved against the file's parent directory. Currently delegated to `WKWebView` since the app is not sandboxed; if sandbox is enabled later, a security-scoped bookmark on the parent directory is required and `loadFileURL(_:allowingReadAccessTo:)` must be reapplied.
-- **Large files**: above ~500 KB the Markdown render starts to feel sluggish. A progressive renderer (chunks, intersection observer) is the right path but is out of scope for v1.
+- **Large files**: above ~500 KB the Markdown render starts to feel sluggish. A progressive renderer (chunks, intersection observer) is the right path but is out of scope for v1. Measured on 2026-12-21 (Debug build, Apple silicon, times to the last line shown, upper bounds):
+  - 200 KB: about 2 s to open, 0.8 s to show an external edit;
+  - 1 MB: 3.5 to 4.5 s, then 2.5 s;
+  - 3 MB: 7 to 13 s, then 6 to 14 s;
+  - 100 local images: 2 s to open; a 100-page PDF export in 3.3 s.
+
+  The outline menu holds at most 200 entries (`MarkdownOutline.menuEntries`): every heading of the top levels that fit, completed with the first headings of the next level in document order, then "N more headings". With one entry per heading, a 3 MB file froze the window for 2 to 6 s each time SwiftUI rebuilt the menu; capped, the longest freeze is about 0.3 s.
 - **Cross-platform**: keep `AppKit` imports out of the model layer. `MarkdownDocument` and `FileWatcher` are already AppKit-free; the iOS port mostly needs a UIKit-flavoured `WebView` wrapper and a redesigned `FindBar` for compact width classes.
 - **XcodeGen `resources:`**: there is *no* top-level `resources:` key. Resources go inside `sources:` with `buildPhase: resources`. Misconfiguring this silently produces an `.app` bundle without any `Contents/Resources/`.
 - **Swift 6 concurrency + `NotificationCenter`**: the closure passed to `addObserver` does *not* inherit `@MainActor` from the calling context. The `observe(_:action:)` helper types its parameter as `@escaping @MainActor @Sendable (Notification) -> Void` so the inference flows down to call sites without forcing `@MainActor in` everywhere.

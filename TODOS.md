@@ -28,7 +28,7 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 
 ### Polish v1
 - [x] App icon — "M↓" indigo squircle, généré par `Scripts/make-icon.swift` (10 tailles + Contents.json)
-- [ ] Test sur fichiers de stress : README de gros repos, fichier de 1 Mo, doc avec 100 images
+- [x] Test sur fichiers de stress : README de gros repos, fichier de 1 Mo, doc avec 100 images (2026-12-21 : mesures dans ARCHITECTURE ; le menu Plan figeait la fenêtre sur les gros fichiers, limité à 200 entrées)
 - [x] Vérifier signing minimal — dépassé : releases signées Developer ID + Hardened Runtime + notarized depuis v0.5.1
 - [x] Test runtime : ouvrir sample.md, vérifier rendu (math, code highlight, mermaid, dark mode) — validé visuellement « c'est super propre »
 - [x] NSLog → `os.Logger` avec subsystem `com.vincent.MarkdownViewer` (observabilité fiable via `log show`)

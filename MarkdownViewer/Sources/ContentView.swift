@@ -415,10 +415,15 @@ struct ContentView: View {
         if analyzed?.result.headings.isEmpty == false {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
-                    ForEach(outlineHeadings) { heading in
+                    let entries = MarkdownOutline.menuEntries(outlineHeadings)
+                    ForEach(entries.shown) { heading in
                         Button(outlineLabel(for: heading)) {
                             post(.scrollToHeadingRequest, userInfo: ["index": heading.id])
                         }
+                    }
+                    if entries.hidden > 0 {
+                        Divider()
+                        Text("\(entries.hidden) more headings")
                     }
                 } label: {
                     Image(systemName: "list.bullet.indent")
