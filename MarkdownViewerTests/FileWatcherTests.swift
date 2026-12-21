@@ -260,6 +260,7 @@ extension FileWatcherTests {
 
         // One window at a time: web processes that start together can share a slot of the
         // Metal shader cache on GitHub's macOS 15 machines, and one then waits on its lock forever.
+        // Spacing the starts makes that collision unlikely (60 of 60 runs passed), not impossible.
         for index in 0..<5 {
             let url = tempDir.appendingPathComponent("window-\(index).md")
             try "# Title \(index)".write(to: url, atomically: true, encoding: .utf8)
