@@ -4,6 +4,8 @@ import WebKit
 /// Capture a finite set of rectangles. NSPrintOperation can report an endless
 /// page range when a split preview is hosted in a background window.
 ///
+/// The page is drawn in the light theme for the time of the capture.
+///
 /// The view is only borrowed between steps: when the page blocks, the preview
 /// releases it to stop its process, and the export must not keep it alive.
 @MainActor
@@ -13,6 +15,8 @@ enum PreviewPDF {
             throw CocoaError(.fileWriteUnknown)
         }
         coordinator.flushPending()
+        coordinator.holdPaper()
+        defer { coordinator.releasePaper() }
         guard let generation = coordinator.settledGeneration else { throw CocoaError(.fileWriteUnknown) }
         try await withCheckedThrowingContinuation { (next: CheckedContinuation<Void, Error>) in
             guard let web = page() else { return next.resume(throwing: CocoaError(.fileWriteUnknown)) }
