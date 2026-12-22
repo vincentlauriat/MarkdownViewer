@@ -48,6 +48,13 @@ final class FileWatcher {
             observe(url, fd, [.write, .delete, .rename, .extend]) { [weak self] in self?.handle(event: $0) }
             // A link pointed elsewhere sends nothing to the file it led to.
             watchLinks(resolved.links) { [weak self] in self?.handle(event: .delete) }
+            // Renaming or replacing a folder above the file, its path or a link leads the
+            // path to another file, and the open file is told nothing.
+            var watched: Set<FileID> = []
+            if let id = FileID(fd) { watched.insert(id) }
+            watchFolders(above: [resolved.end, url] + resolved.links, skipping: &watched) { [weak self] in
+                self?.handle(event: .delete)
+            }
             // The file is back: report it, whichever event led here.
             if wasWaiting { handle(event: []) }
             return
@@ -97,15 +104,7 @@ final class FileWatcher {
         // Folders above `reached` and above each link send them no event when they are
         // renamed or removed: watch them too.
         if let id = FileID(path: reached.path) { watched.insert(id) }
-        for item in [reached] + resolved.links {
-            var above = item
-            while above.pathComponents.count > 1 {
-                above.deleteLastPathComponent()
-                guard let id = FileID(path: above.path), watched.insert(id).inserted else { continue }
-                let fd = open(above.path, O_EVTONLY)
-                if fd >= 0 { observe(above, fd, [.delete, .rename]) { [weak self] _ in self?.start() } }
-            }
-        }
+        watchFolders(above: [reached] + resolved.links, skipping: &watched) { [weak self] in self?.start() }
         guard unreadable else { return }
         poll = Task { [weak self] in
             while !Task.isCancelled {
@@ -121,6 +120,20 @@ final class FileWatcher {
         for link in links {
             let fd = open(link.path, O_EVTONLY | O_SYMLINK)
             if fd >= 0 { observe(link, fd, [.delete, .rename], link: true) { _ in handler() } }
+        }
+    }
+
+    /// Watches the folders above each item for being renamed or removed, once per folder on disk.
+    private func watchFolders(above items: [URL], skipping watched: inout Set<FileID>,
+                              _ handler: @escaping @MainActor () -> Void) {
+        for item in items {
+            var above = item
+            while above.pathComponents.count > 1 {
+                above.deleteLastPathComponent()
+                guard let id = FileID(path: above.path), watched.insert(id).inserted else { continue }
+                let fd = open(above.path, O_EVTONLY)
+                if fd >= 0 { observe(above, fd, [.delete, .rename]) { _ in handler() } }
+            }
         }
     }
 

@@ -282,6 +282,58 @@ final class FileWatcherTests: XCTestCase {
         XCTAssertEqual(seen.last, "back")
     }
 
+    /// The document is open through a link: replacing a folder above that link leads to another file.
+    func testFolderAboveLinkReplacedWhileOpen() async throws {
+        let fm = FileManager.default
+        let box = tempDir.appendingPathComponent("hub/box")
+        for folder in [box, tempDir.appendingPathComponent("first"), tempDir.appendingPathComponent("second")] {
+            try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        try "first".write(to: tempDir.appendingPathComponent("first/doc.md"), atomically: true, encoding: .utf8)
+        try "second".write(to: tempDir.appendingPathComponent("second/doc.md"), atomically: true, encoding: .utf8)
+        let middle = box.appendingPathComponent("middle")
+        try fm.createSymbolicLink(at: middle, withDestinationURL: tempDir.appendingPathComponent("first"))
+        let link = tempDir.appendingPathComponent("link")
+        try fm.createSymbolicLink(at: link, withDestinationURL: middle)
+        let url = link.appendingPathComponent("doc.md")
+        var seen: [String] = []
+        let watcher = FileWatcher(url: url) {
+            if let text = try? String(contentsOf: url, encoding: .utf8) { seen.append(text) }
+        }
+        defer { watcher.stop() }
+        try await Task.sleep(nanoseconds: 300_000_000)
+        // Two levels above the middle link, on neither the document's path nor the file's.
+        try fm.moveItem(at: tempDir.appendingPathComponent("hub"), to: tempDir.appendingPathComponent("gone"))
+        try fm.createDirectory(at: box, withIntermediateDirectories: true)
+        try fm.createSymbolicLink(at: middle, withDestinationURL: tempDir.appendingPathComponent("second"))
+        for _ in 0..<60 where seen.last != "second" { try await Task.sleep(nanoseconds: 50_000_000) }
+        XCTAssertEqual(seen.last, "second")
+        // The watcher now follows the new file.
+        try "second, edited".write(to: tempDir.appendingPathComponent("second/doc.md"), atomically: false, encoding: .utf8)
+        for _ in 0..<60 where seen.last != "second, edited" { try await Task.sleep(nanoseconds: 50_000_000) }
+        XCTAssertEqual(seen.last, "second, edited")
+    }
+
+    /// The document is open: a folder above it is replaced by one holding another file.
+    func testParentFolderReplacedWhileOpen() async throws {
+        let fm = FileManager.default
+        let folder = tempDir.appendingPathComponent("a/b")
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent("doc.md")
+        try "first".write(to: url, atomically: true, encoding: .utf8)
+        var seen: [String] = []
+        let watcher = FileWatcher(url: url) {
+            if let text = try? String(contentsOf: url, encoding: .utf8) { seen.append(text) }
+        }
+        defer { watcher.stop() }
+        try await Task.sleep(nanoseconds: 300_000_000)
+        try fm.moveItem(at: tempDir.appendingPathComponent("a"), to: tempDir.appendingPathComponent("gone"))
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        try "second".write(to: url, atomically: true, encoding: .utf8)
+        for _ in 0..<60 where seen.last != "second" { try await Task.sleep(nanoseconds: 50_000_000) }
+        XCTAssertEqual(seen.last, "second")
+    }
+
     /// The document is opened through two links: pointing the second one at another file is a change.
     func testChainedLinkPointedElsewhereWhileOpen() async throws {
         let fm = FileManager.default
