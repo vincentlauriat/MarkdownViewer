@@ -192,6 +192,10 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] v0.14.1 (build 14) publiée : DMG notarisé (Accepted, agrafé, spctl OK), release GitHub, appcast (PR #42), page lauriat.fr (PR #80) (2026-12-21)
 - [x] v0.14.2 (build 15) publiée : DMG notarisé (Accepted, agrafé, spctl OK), release GitHub, appcast, page lauriat.fr (PR #83) (2026-12-21)
 - [x] Mise à jour Sparkle 0.13.0 → 0.14.2 confirmée par Vincent (« Check for Updates… » dans la copie de /Applications)
+- [x] v0.14.3 (build 16) publiée : export et impression sur fond blanc (#49), chaînes de liens (#48) ; DMG notarisé (Accepted, agrafé, spctl OK), release GitHub, appcast, page lauriat.fr (PR #86), TestFlight 16 iOS et Mac envoyés (2026-12-22)
+- [ ] Mise à jour Sparkle 0.14.2 → 0.14.3 à confirmer par Vincent
+- [ ] TestFlight 16 : vérifier l'export PDF sur fond blanc sur iPhone/iPad et Mac
+- [ ] lauriat.fr : lancer l'envoi FTP de la page 0.14.3 une fois la PR #86 fusionnée
 
 ## Dette technique & qualité (identifiée le 2026-07-02, socle livré le 2026-07-02 — branch `chore/quality-foundation`)
 
