@@ -250,8 +250,15 @@ final class DocumentIntegrityTests: XCTestCase {
         let body = "Some text to print.\n\n```mermaid\ngraph TD\n  A[Start] --> B[End]\n```\n\n```swift\nlet x = 1\n```"
         let view = try XCTUnwrap(web)
         let coordinator = try XCTUnwrap(view.navigationDelegate as? MarkdownViewer.WebView.Coordinator)
-        // Dark before the text arrives, so the diagram is first drawn dark.
-        coordinator.setThemeOverride(.dark)
+        // The window follows a dark system (theme Auto, which SwiftUI keeps applying),
+        // from before the text arrives, so the diagram is first drawn dark.
+        let appearance = NSApp.appearance
+        NSApp.appearance = NSAppearance(named: .darkAqua)
+        defer { NSApp.appearance = appearance }
+        try await wait {
+            NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                && coordinator.settledGeneration != nil
+        }
         try "# Title\n\n\(body)".write(to: url, atomically: true, encoding: .utf8)
         try await wait { self.editor.string.hasPrefix("# Title") }
         try await wait { coordinator.settledGeneration != nil }
