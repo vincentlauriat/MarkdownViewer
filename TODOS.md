@@ -175,7 +175,7 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] TestFlight : groupe interne « Interne » créé, builds iOS et Mac 12 dedans
 - [x] TestFlight : Vincent ajouté comme testeur du groupe « Interne » (nouvelle fiche par l'API)
 - [x] Export PDF : texte sombre sur fond blanc quel que soit le thème de la fenêtre (retour de Vincent sur TestFlight 15 : l'export reprenait le fond noir), impression comprise (2026-12-22)
-- [ ] TestFlight Mac : vérifier impression et app par défaut dans le build installé
+- [x] TestFlight Mac : impression et app par défaut vérifiées dans le build installé (Vincent, 2026-12-22)
 - [x] Avant une sortie sur l'App Store : « What's New » et l'aide renvoient vers GitHub, où se trouve le DMG (copie App Store : aide → lauriat.fr, sans « What's New »)
 - [x] iOS : un fichier ouvert de l'extérieur alors que l'app est déjà sur son accueil ne s'affiche pas (simulateur iOS 27.2 ; une app `DocumentGroup` minimale fait pareil). À vérifier sur un vrai iPhone — fonctionne sur l'iPhone de Vincent, TestFlight 15 (2026-12-22)
 - [x] FileWatcher (relecture PR #40) : surveiller aussi les dossiers au-dessus du dossier atteint par un lien (2026-12-21)
@@ -193,9 +193,9 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] v0.14.2 (build 15) publiée : DMG notarisé (Accepted, agrafé, spctl OK), release GitHub, appcast, page lauriat.fr (PR #83) (2026-12-21)
 - [x] Mise à jour Sparkle 0.13.0 → 0.14.2 confirmée par Vincent (« Check for Updates… » dans la copie de /Applications)
 - [x] v0.14.3 (build 16) publiée : export et impression sur fond blanc (#49), chaînes de liens (#48) ; DMG notarisé (Accepted, agrafé, spctl OK), release GitHub, appcast, page lauriat.fr (PR #86), TestFlight 16 iOS et Mac envoyés (2026-12-22)
-- [ ] Mise à jour Sparkle 0.14.2 → 0.14.3 à confirmer par Vincent
-- [ ] TestFlight 16 : vérifier l'export PDF sur fond blanc sur iPhone/iPad et Mac
-- [ ] lauriat.fr : lancer l'envoi FTP de la page 0.14.3 une fois la PR #86 fusionnée
+- [x] Mise à jour Sparkle 0.14.2 → 0.14.3 : « ça fonctionne » (Vincent, 2026-12-22)
+- [x] TestFlight 16 : export PDF sur fond blanc, « ça fonctionne » (Vincent, 2026-12-22)
+- [x] lauriat.fr : page 0.14.3 envoyée par FTP, en ligne identique à `bad7961` (2026-12-22)
 
 ## Dette technique & qualité (identifiée le 2026-07-02, socle livré le 2026-07-02 — branch `chore/quality-foundation`)
 
