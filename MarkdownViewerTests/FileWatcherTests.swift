@@ -332,6 +332,40 @@ final class FileWatcherTests: XCTestCase {
         try "second".write(to: url, atomically: true, encoding: .utf8)
         for _ in 0..<60 where seen.last != "second" { try await Task.sleep(nanoseconds: 50_000_000) }
         XCTAssertEqual(seen.last, "second")
+        // The watcher now follows the new file.
+        try "second, edited".write(to: url, atomically: false, encoding: .utf8)
+        for _ in 0..<60 where seen.last != "second, edited" { try await Task.sleep(nanoseconds: 50_000_000) }
+        XCTAssertEqual(seen.last, "second, edited")
+    }
+
+    /// Watching the folders above the document adds no reload: an atomic save is one change.
+    func testAtomicSaveInWatchedFolderReloadsOnce() async throws {
+        let folder = tempDir.appendingPathComponent("a/b")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent("doc.md")
+        try "first".write(to: url, atomically: true, encoding: .utf8)
+        var count = 0
+        let watcher = FileWatcher(url: url) { count += 1 }
+        defer { watcher.stop() }
+        try await Task.sleep(nanoseconds: 300_000_000)
+        try "second".write(to: url, atomically: true, encoding: .utf8)
+        try await Task.sleep(nanoseconds: 800_000_000)
+        XCTAssertEqual(count, 1)
+    }
+
+    /// Apps opened from the Finder start with a limit of 256 open files; each document
+    /// holds a descriptor per folder above it, so the limit is raised.
+    func testDescriptorLimitIsRaised() {
+        var saved = rlimit()
+        XCTAssertEqual(getrlimit(RLIMIT_NOFILE, &saved), 0)
+        defer { var restore = saved; setrlimit(RLIMIT_NOFILE, &restore) }
+        var low = saved
+        low.rlim_cur = 256
+        XCTAssertEqual(setrlimit(RLIMIT_NOFILE, &low), 0)
+        FileWatcher.raiseDescriptorLimit()
+        var raised = rlimit()
+        XCTAssertEqual(getrlimit(RLIMIT_NOFILE, &raised), 0)
+        XCTAssertEqual(raised.rlim_cur, min(4096, saved.rlim_max))
     }
 
     /// The document is opened through two links: pointing the second one at another file is a change.

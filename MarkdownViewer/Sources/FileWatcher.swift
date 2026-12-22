@@ -123,6 +123,15 @@ final class FileWatcher {
         }
     }
 
+    /// Each open document holds a descriptor for every folder above it, and apps start with
+    /// a limit of 256: raise it so that many windows on deep paths still reload.
+    nonisolated static func raiseDescriptorLimit(to wanted: rlim_t = 4096) {
+        var limit = rlimit()
+        guard getrlimit(RLIMIT_NOFILE, &limit) == 0, limit.rlim_cur < wanted else { return }
+        limit.rlim_cur = min(wanted, limit.rlim_max)
+        if setrlimit(RLIMIT_NOFILE, &limit) != 0 { log.error("Cannot raise the open file limit (errno \(errno))") }
+    }
+
     /// Watches the folders above each item for being renamed or removed, once per folder on disk.
     private func watchFolders(above items: [URL], skipping watched: inout Set<FileID>,
                               _ handler: @escaping @MainActor () -> Void) {
