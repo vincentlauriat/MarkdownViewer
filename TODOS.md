@@ -195,6 +195,8 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] Mise à jour Sparkle 0.13.0 → 0.14.2 confirmée par Vincent (« Check for Updates… » dans la copie de /Applications)
 - [x] v0.14.3 (build 16) publiée : export et impression sur fond blanc (#49), chaînes de liens (#48) ; DMG notarisé (Accepted, agrafé, spctl OK), release GitHub, appcast, page lauriat.fr (PR #86), TestFlight 16 iOS et Mac envoyés (2026-12-22)
 - [x] Mise à jour Sparkle 0.14.2 → 0.14.3 : « ça fonctionne » (Vincent, 2026-12-22)
+- [x] v0.14.4 (build 17) publiée : dossiers au-dessus d'un document ouvert surveillés, limite de fichiers ouverts relevée (#53) ; DMG notarisé (Accepted, agrafé, spctl OK), release GitHub, appcast, page lauriat.fr (PR #87), TestFlight 17 iOS et Mac envoyés (2026-12-22)
+- [ ] Mise à jour Sparkle 0.14.3 → 0.14.4 à confirmer par Vincent
 - [x] TestFlight 16 : export PDF sur fond blanc, « ça fonctionne » (Vincent, 2026-12-22)
 - [x] lauriat.fr : page 0.14.3 envoyée par FTP, en ligne identique à `bad7961` (2026-12-22)
 
