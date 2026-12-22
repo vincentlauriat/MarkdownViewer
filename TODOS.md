@@ -181,7 +181,8 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] FileWatcher (relecture PR #40) : surveiller aussi les dossiers au-dessus du dossier atteint par un lien (2026-12-21)
 - [x] FileWatcher (relecture PR #45, faible) : dans une chaîne `lien1 → /A/B/lien2 → …`, les dossiers au-dessus des liens intermédiaires (`/A/B`) sont surveillés pendant l'attente (2026-12-21)
 - [ ] FileWatcher (relecture PR #45, faible) : un dossier créé entre `open` et l'enregistrement de la source pourrait être manqué. Possible à la lecture du code, non reproduit en 10 essais (2026-12-21) ; le gestionnaire d'enregistrement pourrait comparer `resolve(url).end`
-- [ ] FileWatcher (faible) : document ouvert, seuls le fichier et les liens sont surveillés ; remplacer un dossier au-dessus d'un lien passe inaperçu
+- [x] FileWatcher : document ouvert, les dossiers au-dessus du fichier, de son chemin et des liens sont surveillés ; un dossier remplacé mène au nouveau fichier (2026-12-22) ; limite de fichiers ouverts relevée à 4096 au lancement (256 pour une app lancée du Finder, mesuré)
+- [ ] FileWatcher, version Mac App Store : vérifier si le bac à sable refuse d'ouvrir les dossiers au-dessus du document (sans gravité : ils sont ignorés), et si la console se remplit de refus à chaque enregistrement
 - [ ] FileWatcher : en attente, regrouper les redémarrages quand le dossier surveillé est très actif. Mesuré le 2026-12-21 : 200 fichiers créés d'un coup, 11 redémarrages ; pas de besoin démontré
 - [x] FileWatcher : un lien cassé vers un dossier hors du chemin du document (`lien → /ailleurs/manquant`) : le retour de ce dossier n'est pas vu, seuls les dossiers du chemin lexical sont surveillés (déjà le cas avant la PR #39) ; le dernier dossier atteint en suivant les liens est surveillé (2026-12-21)
 - [x] FileWatcher : liens symboliques en chaîne, seul le lien du chemin est surveillé ; chaque lien rencontré est surveillé, fichier ouvert ou absent (2026-12-21)

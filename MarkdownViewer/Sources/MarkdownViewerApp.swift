@@ -31,6 +31,10 @@ struct MarkdownViewerApp: App {
         return controller
     }()
     #endif
+
+    init() {
+        FileWatcher.raiseDescriptorLimit()
+    }
     #endif
 
     var body: some Scene {
