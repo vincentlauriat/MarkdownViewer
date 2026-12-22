@@ -6,16 +6,16 @@
     <description>MarkdownViewer release feed</description>
     <language>en</language>
     <item>
-      <title>v0.14.2</title>
-      <pubDate>Mon, 21 Dec 2026 16:45:14 +0100</pubDate>
-      <sparkle:version>15</sparkle:version>
-      <sparkle:shortVersionString>0.14.2</sparkle:shortVersionString>
+      <title>v0.14.3</title>
+      <pubDate>Tue, 22 Dec 2026 08:27:03 +0100</pubDate>
+      <sparkle:version>16</sparkle:version>
+      <sparkle:shortVersionString>0.14.3</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-      <sparkle:releaseNotesLink>https://github.com/vincentlauriat/MarkdownViewer/releases/tag/v0.14.2</sparkle:releaseNotesLink>
+      <sparkle:releaseNotesLink>https://github.com/vincentlauriat/MarkdownViewer/releases/tag/v0.14.3</sparkle:releaseNotesLink>
       <enclosure
-        url="https://github.com/vincentlauriat/MarkdownViewer/releases/download/v0.14.2/MarkdownViewer-0.14.2.dmg"
+        url="https://github.com/vincentlauriat/MarkdownViewer/releases/download/v0.14.3/MarkdownViewer-0.14.3.dmg"
         type="application/octet-stream"
-        sparkle:edSignature="KKpaznSUQwRKLmtFyoYIFjOQAbdD3FZtzRzJ9V2MyogB50X2y3pZi+uP0QVD81HPKYbVObBVLNLhHnnYnlBrAg==" length="5564130" />
+        sparkle:edSignature="Z/sKgb71zlQb8moMTKPnMWit3k1+Xv0LmccuwL8zQL5Y2dAsjX4X2XH+6gr/eMcEyAG2tA56M1QhurqvLpUmDQ==" length="5568406" />
     </item>
   </channel>
 </rss>
