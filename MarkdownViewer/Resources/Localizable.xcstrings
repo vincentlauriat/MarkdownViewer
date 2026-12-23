@@ -237,6 +237,17 @@
         }
       }
     },
+    "Cannot export PDF" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’exporter le PDF"
+          }
+        }
+      }
+    },
     "Cannot reload document" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -695,6 +706,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chasse fixe"
+          }
+        }
+      }
+    },
+    "More actions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus d’actions"
           }
         }
       }

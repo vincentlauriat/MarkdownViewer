@@ -461,6 +461,21 @@ struct ContentView: View {
             .disabled(!hasFrontmatter)
             .keyboardShortcut("y", modifiers: [.command, .shift])
         }
+        #if os(iOS)
+        // Find and print otherwise need a hardware keyboard (⌘F, ⌘P).
+        ToolbarItem(placement: .primaryAction) {
+            Menu {
+                Button { post(.toggleFindBar) } label: { Label("Find…", systemImage: "magnifyingglass") }
+                Button { post(.printActiveDocument) } label: { Label("Print…", systemImage: "printer") }
+                Button { post(.exportPDFActiveDocument) } label: { Label("Export as PDF…", systemImage: "arrow.down.doc") }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+            }
+            .accessibilityLabel(Text("More actions"))
+            // No WebView exists in the Code hierarchy — nothing to find, print or export.
+            .disabled(effectiveMode == .code)
+        }
+        #endif
         #if os(macOS)
         ToolbarItem(placement: .primaryAction) {
             Button {

@@ -390,9 +390,7 @@ extension WebView {
                 guard let index = note.userInfo?["index"] as? Int else { return }
                 self?.scrollToHeading(index: index)
             }
-            #if os(macOS)
             observe(.exportPDFActiveDocument) { [weak self] _ in self?.exportPDF() }
-            #endif
         }
 
         private func observe(_ name: Notification.Name, action: @escaping @MainActor @Sendable (Notification) -> Void) {
@@ -597,6 +595,48 @@ extension WebView {
                     catch { NSApp.presentError(error) }
                 }
             }
+        }
+        #elseif os(iOS)
+        /// iOS has no save panel: the PDF is written to a temporary file and handed
+        /// to the share sheet (Save to Files, Mail, AirDrop…).
+        private func exportPDF() {
+            guard let webView, isActiveWebView() else { return }
+            let base = documentURL?.deletingPathExtension().lastPathComponent ?? String(localized: "Untitled")
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Export", isDirectory: true)
+            let url = folder.appendingPathComponent(base + ".pdf")
+            Task { [weak self, weak webView] in
+                do {
+                    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                    try await PreviewPDF.write({ webView }, to: url)
+                    self?.share(url)
+                } catch {
+                    self?.showExportError(error)
+                }
+            }
+        }
+
+        private func presenter() -> UIViewController? {
+            var top = webView?.window?.rootViewController
+            while let next = top?.presentedViewController { top = next }
+            return top
+        }
+
+        private func share(_ url: URL) {
+            guard let webView, let host = presenter() else { return }
+            let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+            // iPad shows the sheet as a popover: anchor it under the toolbar, top right.
+            sheet.popoverPresentationController?.sourceView = webView
+            sheet.popoverPresentationController?.sourceRect = CGRect(x: webView.bounds.maxX - 44, y: 0, width: 1, height: 1)
+            host.present(sheet, animated: true)
+        }
+
+        private func showExportError(_ error: Error) {
+            log.error("PDF export failed: \(error.localizedDescription, privacy: .private)")
+            guard let host = presenter() else { return }
+            let alert = UIAlertController(title: String(localized: "Cannot export PDF"),
+                                          message: error.localizedDescription, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default))
+            host.present(alert, animated: true)
         }
         #endif
 

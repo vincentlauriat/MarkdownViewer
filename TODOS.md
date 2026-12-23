@@ -214,4 +214,5 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] CI GitHub Actions — `.github/workflows/ci.yml` : build + tests macOS, build iOS Simulator (à valider au premier run sur GitHub)
 - [x] 0.14.5 (build 18) publiée le 2026-12-23 : correctif iOS sombre → clair (PR #57) ; DMG notarisé, release GitHub, TestFlight 18 iOS et Mac VALID
 - [x] Mise à jour Sparkle 0.14.4 → 0.14.5 (confirmée par Vincent le 2026-12-23)
-- [ ] TestFlight iPhone : accepter l’invitation renvoyée le 2026-12-23 (testeur resté « INVITED »)
+- [x] TestFlight iPhone : invitation renvoyée et acceptée le 2026-12-23 (état INSTALLED)
+- [ ] iOS : menu d'actions dans la barre (Rechercher, Imprimer, Exporter en PDF via la feuille de partage) — aujourd'hui recherche et impression ne passent que par les raccourcis clavier (⌘F, ⌘P) et l'export PDF est macOS seul ; constaté par Vincent sur iPhone le 2026-12-23
