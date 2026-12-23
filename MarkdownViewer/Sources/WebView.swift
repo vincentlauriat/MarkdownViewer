@@ -189,6 +189,9 @@ extension WebView {
         var lastFrontmatterVisible: Bool = false
         private var observers: [NSObjectProtocol] = []
         private var lastFindQuery: String = ""
+        #if os(iOS)
+        private var exporting = false
+        #endif
         #if os(macOS)
         private var appearanceObservation: NSKeyValueObservation?
         #endif
@@ -390,9 +393,7 @@ extension WebView {
                 guard let index = note.userInfo?["index"] as? Int else { return }
                 self?.scrollToHeading(index: index)
             }
-            #if os(macOS)
             observe(.exportPDFActiveDocument) { [weak self] _ in self?.exportPDF() }
-            #endif
         }
 
         private func observe(_ name: Notification.Name, action: @escaping @MainActor @Sendable (Notification) -> Void) {
@@ -597,6 +598,66 @@ extension WebView {
                     catch { NSApp.presentError(error) }
                 }
             }
+        }
+        #elseif os(iOS)
+        /// iOS has no save panel: the PDF is written to a temporary file and handed
+        /// to the share sheet (Save to Files, Mail, AirDrop…).
+        private func exportPDF() {
+            // One export at a time: a second tap would stack a second share sheet.
+            guard let webView, isActiveWebView(), !exporting else { return }
+            exporting = true
+            let base = documentURL?.deletingPathExtension().lastPathComponent ?? String(localized: "Untitled")
+            // A folder per export: two documents of the same name never share a file.
+            let folder = FileManager.default.temporaryDirectory
+                .appendingPathComponent("Export", isDirectory: true)
+                .appendingPathComponent(UUID().uuidString, isDirectory: true)
+            let url = folder.appendingPathComponent(base + ".pdf")
+            Task { [weak self, weak webView] in
+                do {
+                    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                    try await PreviewPDF.write({ webView }, to: url)
+                    guard let self, self.share(url, removing: folder) else {
+                        try? FileManager.default.removeItem(at: folder)
+                        self?.exporting = false
+                        return
+                    }
+                } catch {
+                    try? FileManager.default.removeItem(at: folder)
+                    self?.exporting = false
+                    self?.showExportError(error)
+                }
+            }
+        }
+
+        private func presenter() -> UIViewController? {
+            var top = webView?.window?.rootViewController
+            while let next = top?.presentedViewController { top = next }
+            return top
+        }
+
+        /// False when nothing could show the sheet.
+        private func share(_ url: URL, removing folder: URL) -> Bool {
+            guard let webView, let host = presenter() else { return false }
+            let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+            // iPad shows the sheet as a popover: anchor it under the toolbar, top right.
+            sheet.popoverPresentationController?.sourceView = webView
+            sheet.popoverPresentationController?.sourceRect = CGRect(x: webView.bounds.maxX - 44, y: 0, width: 1, height: 1)
+            // The file is copied by the chosen activity before this runs.
+            sheet.completionWithItemsHandler = { [weak self] _, _, _, _ in
+                try? FileManager.default.removeItem(at: folder)
+                self?.exporting = false
+            }
+            host.present(sheet, animated: true)
+            return true
+        }
+
+        private func showExportError(_ error: Error) {
+            log.error("PDF export failed: \(error.localizedDescription, privacy: .private)")
+            guard let host = presenter() else { return }
+            let alert = UIAlertController(title: String(localized: "Cannot export PDF"),
+                                          message: error.localizedDescription, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default))
+            host.present(alert, animated: true)
         }
         #endif
 

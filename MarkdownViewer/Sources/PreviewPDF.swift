@@ -1,4 +1,3 @@
-#if os(macOS)
 import WebKit
 
 /// Capture a finite set of rectangles. NSPrintOperation can report an endless
@@ -25,7 +24,11 @@ enum PreviewPDF {
         guard let (width, zoom) = page().map({ ($0.bounds.width, $0.pageZoom) }) else {
             throw CocoaError(.fileWriteUnknown)
         }
+        #if os(macOS)
         let paper = NSPrintInfo.shared.paperSize
+        #else
+        let paper = paperSize
+        #endif
         guard width > 0, paper.width > 72, paper.height > 72, zoom > 0 else {
             throw CocoaError(.fileWriteUnknown)
         }
@@ -97,6 +100,15 @@ enum PreviewPDF {
         try (data as Data).write(to: url, options: .atomic)
     }
 
+    #if os(iOS)
+    /// iOS has no page setup: US Letter where it is the norm, A4 elsewhere.
+    private static var paperSize: CGSize {
+        let letter: Set = ["US", "CA", "MX", "PH", "CL", "CO", "VE", "GT", "PR"]
+        return letter.contains(Locale.current.region?.identifier ?? "")
+            ? CGSize(width: 612, height: 792) : CGSize(width: 595, height: 842)
+    }
+    #endif
+
     // The view is held only while the request is sent; WebKit fails the
     // pending request if the view is released before it answers.
     private static func evaluate(_ page: () -> WKWebView?, _ script: String) async throws -> Any? {
@@ -115,4 +127,3 @@ enum PreviewPDF {
         }
     }
 }
-#endif
