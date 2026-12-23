@@ -182,7 +182,7 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] FileWatcher (relecture PR #45, faible) : dans une chaîne `lien1 → /A/B/lien2 → …`, les dossiers au-dessus des liens intermédiaires (`/A/B`) sont surveillés pendant l'attente (2026-12-21)
 - [ ] FileWatcher (relecture PR #45, faible) : un dossier créé entre `open` et l'enregistrement de la source pourrait être manqué. Possible à la lecture du code, non reproduit en 10 essais (2026-12-21) ; le gestionnaire d'enregistrement pourrait comparer `resolve(url).end`
 - [x] FileWatcher : document ouvert, les dossiers au-dessus du fichier, de son chemin et des liens sont surveillés ; un dossier remplacé mène au nouveau fichier (2026-12-22) ; limite de fichiers ouverts relevée à 4096 au lancement (256 pour une app lancée du Finder, mesuré)
-- [ ] FileWatcher, version Mac App Store : vérifier si le bac à sable refuse d'ouvrir les dossiers au-dessus du document (sans gravité : ils sont ignorés), et si la console se remplit de refus à chaque enregistrement
+- [x] FileWatcher, version Mac App Store : vérifié le 2026-12-22 sur l'archive TestFlight 0.14.4 (17). Le rechargement d'un document modifié fonctionne. Aucun refus du bac à sable dans la console. En revanche, remplacer un dossier au-dessus du document n'est pas suivi : la fenêtre garde l'ancien fichier (elle relit le chemin seulement quand l'ancien fichier change). Même comportement qu'avant la 0.14.4 ; la version DMG, elle, suit (13 dossiers surveillés, vu avec lsof). Cas rare, laissé tel quel
 - [ ] FileWatcher : en attente, regrouper les redémarrages quand le dossier surveillé est très actif. Mesuré le 2026-12-21 : 200 fichiers créés d'un coup, 11 redémarrages ; pas de besoin démontré
 - [x] FileWatcher : un lien cassé vers un dossier hors du chemin du document (`lien → /ailleurs/manquant`) : le retour de ce dossier n'est pas vu, seuls les dossiers du chemin lexical sont surveillés (déjà le cas avant la PR #39) ; le dernier dossier atteint en suivant les liens est surveillé (2026-12-21)
 - [x] FileWatcher : liens symboliques en chaîne, seul le lien du chemin est surveillé ; chaque lien rencontré est surveillé, fichier ouvert ou absent (2026-12-21)
@@ -196,7 +196,7 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] v0.14.3 (build 16) publiée : export et impression sur fond blanc (#49), chaînes de liens (#48) ; DMG notarisé (Accepted, agrafé, spctl OK), release GitHub, appcast, page lauriat.fr (PR #86), TestFlight 16 iOS et Mac envoyés (2026-12-22)
 - [x] Mise à jour Sparkle 0.14.2 → 0.14.3 : « ça fonctionne » (Vincent, 2026-12-22)
 - [x] v0.14.4 (build 17) publiée : dossiers au-dessus d'un document ouvert surveillés, limite de fichiers ouverts relevée (#53) ; DMG notarisé (Accepted, agrafé, spctl OK), release GitHub, appcast, page lauriat.fr (PR #87), TestFlight 17 iOS et Mac envoyés (2026-12-22)
-- [ ] Mise à jour Sparkle 0.14.3 → 0.14.4 à confirmer par Vincent
+- [x] Mise à jour Sparkle 0.14.3 → 0.14.4 faite par Vincent (2026-12-22)
 - [x] TestFlight 16 : export PDF sur fond blanc, « ça fonctionne » (Vincent, 2026-12-22)
 - [x] lauriat.fr : page 0.14.3 envoyée par FTP, en ligne identique à `bad7961` (2026-12-22)
 
