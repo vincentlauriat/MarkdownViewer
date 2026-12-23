@@ -51,7 +51,7 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] **Phase B** — Second target `MarkdownViewerIOS` dans `project.yml` + `Info-iOS.plist` (UISupportsDocumentBrowser, LSSupportsOpeningDocumentsInPlace, UIFileSharingEnabled, iOS 16+, iPhone+iPad)
 - [x] **Phase C** — Asset catalog étendu : entrée universelle 1024x1024 iOS marketing, `Scripts/make-icon.swift` génère le PNG iOS
 - [x] **Phase D** — `xcodebuild` iOS Simulator vert (2026-05-02, après install runtime iOS 26.4.1 ~8.5 Go via `xcodebuild -downloadPlatform iOS`). Un fix iOS 16 dans `FindBar.swift` (`.separator` shape style était iOS 17+, remplacé par helper `#if`-guarded `Color(uiColor:.separator)` / `Color(nsColor:.separatorColor)`). Build CLI nécessite `CODE_SIGNING_ALLOWED=NO` à cause du xattr `com.apple.provenance` macOS Sequoia (Xcode IDE gère ça correctement).
-- [ ] **Phase E** — Smoke test runtime iPad/iPhone Simulator depuis Xcode IDE (ouvrir un .md, tester preview/split/source, find, print, dark mode auto, frontmatter toggle)
+- [ ] **Phase E** — Smoke test runtime iPad/iPhone Simulator depuis Xcode IDE (ouvrir un .md, tester preview/split/source, find, print, dark mode auto, frontmatter toggle) — simulateur fait le 2026-12-20 et le 2026-12-23 (iPad Pro 13, iOS 27.2 : ouverture, rendu, sombre/clair auto, frontmatter masqué ; bug du passage sombre → clair corrigé, PR #57 `05a876a`). Reste : recherche et impression, à essayer sur l'iPhone de Vincent (pas d'app Simulator sur ce Mac pour taper)
 - [ ] **Phase F** — App Store distribution (signing, sandbox audit, review process) — différé
 - [ ] Tester compatibilité Files.app + iCloud Drive — à faire en Phase E
 - [ ] Live reload iPadOS via `NSFilePresenter` — backlog post-v3 si demande
