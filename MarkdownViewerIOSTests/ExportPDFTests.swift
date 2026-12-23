@@ -37,16 +37,19 @@ final class ExportPDFTests: XCTestCase {
         let themeBefore = await evaluate("document.body.dataset.theme") as? String
         XCTAssertEqual(themeBefore, "dark")
 
-        let output = FileManager.default.temporaryDirectory
-            .appendingPathComponent("Export", isDirectory: true)
-            .appendingPathComponent(String(localized: "Untitled") + ".pdf")
-        try? FileManager.default.removeItem(at: output)
+        let exports = FileManager.default.temporaryDirectory.appendingPathComponent("Export", isDirectory: true)
+        try? FileManager.default.removeItem(at: exports)
+        commands.post(name: .exportPDFActiveDocument, object: nil)
+        // A second request while the first runs is ignored: no second sheet.
         commands.post(name: .exportPDFActiveDocument, object: nil)
         for _ in 0..<400 where !(host.presentedViewController is UIActivityViewController) {
             try await Task.sleep(nanoseconds: 50_000_000)
         }
-        XCTAssertTrue(host.presentedViewController is UIActivityViewController, "share sheet")
-        host.dismiss(animated: false)
+        let sheet = try XCTUnwrap(host.presentedViewController as? UIActivityViewController, "share sheet")
+        XCTAssertNil(sheet.presentedViewController)
+        let folders = try FileManager.default.contentsOfDirectory(at: exports, includingPropertiesForKeys: nil)
+        XCTAssertEqual(folders.count, 1, "one export")
+        let output = try XCTUnwrap(folders.first).appendingPathComponent(String(localized: "Untitled") + ".pdf")
 
         let document = try XCTUnwrap(PDFDocument(url: output))
         let text = try XCTUnwrap(document.string)
@@ -74,6 +77,11 @@ final class ExportPDFTests: XCTestCase {
         let share = Double(dark) / Double(total)
         XCTAssertGreaterThan(share, 0.001, "dark text")
         XCTAssertLessThan(share, 0.1, "white paper")
+
+        // Closing the sheet removes the file.
+        sheet.completionWithItemsHandler?(nil, false, nil, nil)
+        host.dismiss(animated: false)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: output.deletingLastPathComponent().path))
 
         // The window keeps its theme once the export is done.
         let themeAfter = await evaluate("document.body.dataset.theme") as? String

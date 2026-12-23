@@ -215,4 +215,6 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] 0.14.5 (build 18) publiée le 2026-12-23 : correctif iOS sombre → clair (PR #57) ; DMG notarisé, release GitHub, TestFlight 18 iOS et Mac VALID
 - [x] Mise à jour Sparkle 0.14.4 → 0.14.5 (confirmée par Vincent le 2026-12-23)
 - [x] TestFlight iPhone : invitation renvoyée et acceptée le 2026-12-23 (état INSTALLED)
-- [ ] iOS : menu d'actions dans la barre (Rechercher, Imprimer, Exporter en PDF via la feuille de partage) — aujourd'hui recherche et impression ne passent que par les raccourcis clavier (⌘F, ⌘P) et l'export PDF est macOS seul ; constaté par Vincent sur iPhone le 2026-12-23
+- [x] iOS : menu d'actions dans la barre (Rechercher, Imprimer, Exporter en PDF via la feuille de partage) — aujourd'hui recherche et impression ne passent que par les raccourcis clavier (⌘F, ⌘P) et l'export PDF est macOS seul ; constaté par Vincent sur iPhone le 2026-12-23 — fait PR #61
+- [ ] iOS : le PDF exporté reprend la largeur de l'écran (iPhone portrait ≈ texte agrandi ×1,34) ; envisager un rendu à largeur fixe adaptée au papier
+- [ ] iOS : vérifier que le bouton « ⋯ » reste visible sur un petit iPhone (SE, mini) ; sinon y déplacer Apparence et Frontmatter
