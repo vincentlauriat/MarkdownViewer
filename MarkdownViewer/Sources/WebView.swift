@@ -67,6 +67,11 @@ struct WebView: UIViewRepresentable {
         if context.coordinator.themeOverride != theme {
             context.coordinator.setThemeOverride(theme)
         }
+        // iOS has no app-wide appearance to observe: the environment reports the switch.
+        let systemDark = context.environment.colorScheme == .dark
+        if context.coordinator.systemDark != systemDark {
+            context.coordinator.setSystemDark(systemDark)
+        }
     }
 }
 #endif
@@ -154,6 +159,9 @@ extension WebView {
         private var stops = 0
         var settledGeneration: Int? { bundleReady && pendingRender == nil ? generation : nil }
         var themeOverride: RenderTheme = .auto
+        #if os(iOS)
+        private(set) var systemDark: Bool?
+        #endif
         /// Export and print put the page on white paper, whatever theme the window shows.
         /// Counted: an export and a print sheet can overlap.
         private var paperHolds = 0
@@ -299,6 +307,13 @@ extension WebView {
             applyTheme()
         }
 
+        #if os(iOS)
+        func setSystemDark(_ dark: Bool) {
+            systemDark = dark
+            applyTheme()
+        }
+        #endif
+
         private func applyTheme() {
             guard bundleReady, let webView else { return }
             // Force the view appearance for non-auto themes so the CSS
@@ -322,7 +337,7 @@ extension WebView {
                 #if os(macOS)
                 return NSApp?.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
                 #elseif os(iOS)
-                return webView.traitCollection.userInterfaceStyle == .dark
+                return systemDark ?? (webView.traitCollection.userInterfaceStyle == .dark)
                 #endif
             }()
             let theme = requested.cssName(systemIsDark: systemIsDark)
