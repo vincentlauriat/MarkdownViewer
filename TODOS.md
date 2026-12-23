@@ -213,4 +213,5 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] Retrait du KVC privé `drawsBackground=false` dans le QL (aligné sur le workaround crash : fond opaque via CSS)
 - [x] CI GitHub Actions — `.github/workflows/ci.yml` : build + tests macOS, build iOS Simulator (à valider au premier run sur GitHub)
 - [x] 0.14.5 (build 18) publiée le 2026-12-23 : correctif iOS sombre → clair (PR #57) ; DMG notarisé, release GitHub, TestFlight 18 iOS et Mac VALID
-- [ ] Mise à jour Sparkle 0.14.4 → 0.14.5 à faire par Vincent
+- [x] Mise à jour Sparkle 0.14.4 → 0.14.5 (confirmée par Vincent le 2026-12-23)
+- [ ] TestFlight iPhone : accepter l’invitation renvoyée le 2026-12-23 (testeur resté « INVITED »)
