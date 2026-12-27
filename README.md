@@ -8,7 +8,7 @@ Double‑click a Markdown file. See it rendered. Edit it in your favourite edito
 
 [![Platform](https://img.shields.io/badge/platform-macOS%2013%2B-blue.svg)](https://www.apple.com/macos)
 [![Release](https://img.shields.io/github/v/release/vincentlauriat/MarkdownViewer?color=brightgreen)](https://github.com/vincentlauriat/MarkdownViewer/releases/latest)
-[![CI](https://github.com/vincentlauriat/MarkdownViewer/actions/workflows/ci.yml/badge.svg)](https://github.com/vincentlauriat/MarkdownViewer/actions/workflows/ci.yml)
+[![Dependency audit](https://github.com/vincentlauriat/MarkdownViewer/actions/workflows/audit.yml/badge.svg)](https://github.com/vincentlauriat/MarkdownViewer/actions/workflows/audit.yml)
 [![Swift](https://img.shields.io/badge/Swift-5.9-orange.svg)](https://swift.org)
 [![SwiftUI](https://img.shields.io/badge/SwiftUI-Document%20Group-purple.svg)](https://developer.apple.com/swiftui)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](#license)
@@ -200,10 +200,12 @@ MarkdownViewer/
 │   ├── Sources/PreviewViewController.swift   # Quick Look extension (same web pipeline)
 │   └── MarkdownViewerQL.entitlements         # Sandbox + read-only files + WebKit loading
 ├── MarkdownViewerTests/                # Unit tests and real document window tests
-├── .github/workflows/ci.yml            # CI: build + tests (macOS and iOS Simulator)
+├── .github/workflows/audit.yml         # Known vulnerabilities in the bundled libraries
 ├── Scripts/
 │   ├── fetch-vendor.sh                 # Downloads pinned JS/CSS from jsDelivr
 │   ├── build.sh                        # End-to-end: fetch → xcodegen → xcodebuild
+│   ├── ci.sh                           # CI steps: build + tests (macOS or iOS Simulator)
+│   ├── ci-remote.sh                    # Runs them on another Mac, posts the result on GitHub
 │   ├── make-icon.swift                 # Generates the AppIcon PNGs from a single Swift draw
 │   ├── make-dmg-background.swift       # Generates the DMG installer background image
 │   ├── dmg-settings.py                 # DMG layout, built with a hash-pinned dmgbuild
@@ -230,6 +232,10 @@ xcodebuild -project MarkdownViewer.xcodeproj -scheme MarkdownViewer -configurati
 # Inspect runtime logs (the app uses os.Logger with a custom subsystem)
 log show --predicate 'subsystem == "com.vincent.MarkdownViewer"' --info --last 1m
 ```
+
+### Continuous integration
+
+The macOS and iOS tests run on the maintainer's own Mac, not on GitHub: `./Scripts/ci-remote.sh [commit]` tests a pushed commit there over SSH and posts the result on the commit (`CI / macOS` and `CI / iOS Simulator`). The Mac is set once with `git config ci.host user@host`. It is deliberately not registered as a GitHub runner: this repository is public, and a pull request could then run its code on it. A pull request from a fork is therefore tested only after the maintainer has read it. On your own Mac, `./Scripts/ci.sh macos` and `./Scripts/ci.sh ios` run the same steps. GitHub Actions keeps the dependency audit.
 
 Debug builds are signed ad‑hoc (`CODE_SIGN_IDENTITY=-`), which is enough for local development. Published releases go through `Scripts/release.sh`, which re-signs everything with a Developer ID certificate + Hardened Runtime, notarizes and staples the DMG, then signs it with the Sparkle EdDSA key and regenerates `appcast.xml`.
 

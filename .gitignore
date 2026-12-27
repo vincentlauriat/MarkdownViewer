@@ -56,3 +56,8 @@ PLAN.md
 
 # dmgbuild venv created by Scripts/release.sh
 .dmgbuild-venv/
+
+# CI (Scripts/ci.sh)
+build-mas/
+build-ios/
+ci-logs/

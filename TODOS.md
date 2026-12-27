@@ -212,6 +212,7 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] Remonter les erreurs `evaluateJavaScript` dans `os.Logger` (flush / setTheme / frontmatter, app + QL) + `console.error` dans les catch highlight/mermaid de render.js
 - [x] Retrait du KVC privé `drawsBackground=false` dans le QL (aligné sur le workaround crash : fond opaque via CSS)
 - [x] CI GitHub Actions — `.github/workflows/ci.yml` : build + tests macOS, build iOS Simulator (à valider au premier run sur GitHub)
+- [x] CI Mac et iOS sur le Mac de Vincent (2026-12-27) — `Scripts/ci-remote.sh` : tests par SSH, résultat affiché sur le commit. Pas de runner GitHub, car le dépôt est public
 - [x] 0.14.5 (build 18) publiée le 2026-12-23 : correctif iOS sombre → clair (PR #57) ; DMG notarisé, release GitHub, TestFlight 18 iOS et Mac VALID
 - [x] Mise à jour Sparkle 0.14.4 → 0.14.5 (confirmée par Vincent le 2026-12-23)
 - [x] 0.14.6 (build 19) publiée le 2026-12-23 : menu « ⋯ » iOS (recherche, impression, export PDF), PR #61 ; DMG notarisé, release GitHub, TestFlight 19 iOS et Mac VALID
