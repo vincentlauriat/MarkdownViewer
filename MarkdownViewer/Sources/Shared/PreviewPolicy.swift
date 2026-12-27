@@ -45,7 +45,9 @@ extension WKWebView {
     }
 
     /// Does not retain the view while waiting: releasing it is the only way to stop a blocked page.
-    @MainActor func whenPreviewReady(includingImages: Bool = false,
+    /// On paper, also waits for the light appearance: the system passes it to the page a
+    /// little after the view got it, and the text would be nearly white until then.
+    @MainActor func whenPreviewReady(includingImages: Bool = false, onPaper: Bool = false,
                                      _ done: @escaping @MainActor (Result<Void, Error>) -> Void) {
         callAsyncJavaScript("""
             const active = window.renderReady;
@@ -60,10 +62,14 @@ extension WKWebView {
                     await Promise.allSettled(pending);
                     await document.fonts.ready;
                 }
+                const end = Date.now() + 15000;
+                while (paper && Date.now() < end && matchMedia('(prefers-color-scheme: dark)').matches) {
+                    await new Promise(resolve => setTimeout(resolve, 10));
+                }
                 return window.renderReady === active;
             };
             return await Promise.race([complete(), new Promise(resolve => setTimeout(() => resolve(false), 15000))]);
-            """, arguments: ["images": includingImages], in: nil, in: .page) { result in
+            """, arguments: ["images": includingImages, "paper": onPaper], in: nil, in: .page) { result in
             done(result.flatMap { $0 as? Bool == true ? .success(()) : .failure(CocoaError(.fileReadUnknown)) })
         }
     }

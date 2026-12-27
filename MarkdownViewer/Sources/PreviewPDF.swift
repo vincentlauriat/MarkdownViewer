@@ -19,7 +19,7 @@ enum PreviewPDF {
         guard let generation = coordinator.settledGeneration else { throw CocoaError(.fileWriteUnknown) }
         try await withCheckedThrowingContinuation { (next: CheckedContinuation<Void, Error>) in
             guard let web = page() else { return next.resume(throwing: CocoaError(.fileWriteUnknown)) }
-            web.whenPreviewReady(includingImages: true) { next.resume(with: $0) }
+            web.whenPreviewReady(includingImages: true, onPaper: true) { next.resume(with: $0) }
         }
         guard let (viewWidth, zoom) = page().map({ ($0.bounds.width, $0.pageZoom) }) else {
             throw CocoaError(.fileWriteUnknown)
@@ -40,7 +40,7 @@ enum PreviewPDF {
             document.body.style.paddingInline = '0';
             """
         let cover = page().flatMap(coverScreen)
-        let place = page().map { ($0.scrollView.contentSize, $0.scrollView.contentOffset) }
+        let place = page().map { ($0.scrollView.contentSize, $0.scrollView.contentOffset, $0.scrollView.zoomScale) }
         defer {
             let restore = """
                 document.documentElement.style.width = document.body.style.paddingInline = '';
@@ -49,13 +49,19 @@ enum PreviewPDF {
             if let web = page() {
                 web.evaluateJavaScript(restore) { [weak web] _, _ in
                     Task { [weak web] in
-                        // A script cannot move a zoomed page sideways: put the view back
-                        // itself, once it has the size of the page again.
-                        for _ in 0..<20 where web != nil && web?.scrollView.contentSize != place?.0 {
+                        // A script can neither zoom the page nor move it sideways, and the
+                        // change of width may reset both, even a little after the script ran:
+                        // put the view back itself, until it stays there.
+                        var steady = 0
+                        for _ in 0..<24 where steady < 6 {
+                            guard let place, let view = web?.scrollView else { break }
+                            if view.zoomScale != place.2 { view.setZoomScale(place.2, animated: false) }
+                            if view.contentSize == place.0, view.contentOffset != place.1 {
+                                view.contentOffset = place.1
+                            }
+                            let same = view.contentSize == place.0 && view.contentOffset == place.1
+                            steady = same ? steady + 1 : 0
                             try? await Task.sleep(nanoseconds: 25_000_000)
-                        }
-                        if let place, web?.scrollView.contentSize == place.0 {
-                            web?.scrollView.contentOffset = place.1
                         }
                         cover.map(uncoverScreen)
                     }

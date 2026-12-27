@@ -531,7 +531,7 @@ extension WebView {
             #endif
             flushPending()
             holdPaper()
-            webView.whenPreviewReady(includingImages: true) { [weak self, weak webView] result in
+            webView.whenPreviewReady(includingImages: true, onPaper: true) { [weak self, weak webView] result in
                 switch result {
                 case .success:
                     if let self, let webView { self.presentPrintPanel(webView) } else { self?.releasePaper() }
