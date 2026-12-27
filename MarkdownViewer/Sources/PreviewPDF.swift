@@ -19,15 +19,57 @@ enum PreviewPDF {
         guard let generation = coordinator.settledGeneration else { throw CocoaError(.fileWriteUnknown) }
         try await withCheckedThrowingContinuation { (next: CheckedContinuation<Void, Error>) in
             guard let web = page() else { return next.resume(throwing: CocoaError(.fileWriteUnknown)) }
-            web.whenPreviewReady(includingImages: true) { next.resume(with: $0) }
+            web.whenPreviewReady(includingImages: true, onPaper: true) { next.resume(with: $0) }
         }
-        guard let (width, zoom) = page().map({ ($0.bounds.width, $0.pageZoom) }) else {
+        guard let (viewWidth, zoom) = page().map({ ($0.bounds.width, $0.pageZoom) }) else {
             throw CocoaError(.fileWriteUnknown)
         }
         #if os(macOS)
         let paper = NSPrintInfo.shared.paperSize
+        let width = viewWidth
+        let fitPaper = ""
         #else
+        // A phone screen is much narrower than paper: lay the page out at the width
+        // of the sheet, 96 CSS pixels per inch, so that text prints at its nominal size.
         let paper = paperSize
+        let width = ((paper.width - 72) * 96 / 72).rounded()
+        // The side padding of the page follows the screen, and the sheet has its margins.
+        let fitPaper = """
+            window.screenScrollY = scrollY;
+            document.documentElement.style.width = '\(Int(width))px';
+            document.body.style.paddingInline = '0';
+            """
+        let cover = page().flatMap(coverScreen)
+        let place = page().map { ($0.scrollView.contentSize, $0.scrollView.contentOffset, $0.scrollView.zoomScale) }
+        defer {
+            let restore = """
+                document.documentElement.style.width = document.body.style.paddingInline = '';
+                scrollTo(0, window.screenScrollY || 0);
+                """
+            if let web = page() {
+                web.evaluateJavaScript(restore) { [weak web] _, _ in
+                    Task { [weak web] in
+                        // A script can neither zoom the page nor move it sideways, and the
+                        // change of width may reset both, even a little after the script ran:
+                        // put the view back itself, until it stays there.
+                        var steady = 0
+                        for _ in 0..<24 where steady < 6 {
+                            guard let place, let view = web?.scrollView else { break }
+                            if view.zoomScale != place.2 { view.setZoomScale(place.2, animated: false) }
+                            if view.contentSize == place.0, view.contentOffset != place.1 {
+                                view.contentOffset = place.1
+                            }
+                            let same = view.contentSize == place.0 && view.contentOffset == place.1
+                            steady = same ? steady + 1 : 0
+                            try? await Task.sleep(nanoseconds: 25_000_000)
+                        }
+                        cover.map(uncoverScreen)
+                    }
+                }
+            } else {
+                cover.map(uncoverScreen)
+            }
+        }
         #endif
         guard width > 0, paper.width > 72, paper.height > 72, zoom > 0 else {
             throw CocoaError(.fileWriteUnknown)
@@ -38,6 +80,7 @@ enum PreviewPDF {
         // Oversized elements may span several pages.
         let script = """
         (() => {
+            \(fitPaper)
             const bottom = document.body.getBoundingClientRect().bottom + scrollY;
             const step = Math.floor(\(limit));
             if (!(step > 0 && bottom > 0 && bottom <= step * 2000)) return [];
@@ -82,7 +125,12 @@ enum PreviewPDF {
             let rect = CGRect(x: 0, y: start * zoom, width: width, height: (end - start) * zoom)
             config.rect = rect
             let slice = try await pdf(page, config)
-            guard let web = page(), web.bounds.width == width, web.pageZoom == zoom,
+            #if os(macOS)
+            let sameWidth = page()?.bounds.width == viewWidth
+            #else
+            let sameWidth = true  // the layout does not depend on the screen
+            #endif
+            guard let web = page(), sameWidth, web.pageZoom == zoom,
                   web.navigationDelegate === coordinator, coordinator.settledGeneration == generation,
                   let provider = CGDataProvider(data: slice as CFData),
                   let page = CGPDFDocument(provider)?.page(at: 1) else {
@@ -101,6 +149,22 @@ enum PreviewPDF {
     }
 
     #if os(iOS)
+    /// A picture of the preview hides the page while it has the width of the paper.
+    private static func coverScreen(_ web: WKWebView) -> UIView? {
+        guard let cover = web.snapshotView(afterScreenUpdates: false) else { return nil }
+        cover.frame = web.frame
+        cover.autoresizingMask = web.autoresizingMask
+        web.superview?.addSubview(cover)
+        return cover
+    }
+
+    /// WebKit draws the restored page a little after the script ran.
+    private static func uncoverScreen(_ cover: UIView) {
+        UIView.animate(withDuration: 0.2, delay: 0.2) { cover.alpha = 0 } completion: { _ in
+            cover.removeFromSuperview()
+        }
+    }
+
     /// iOS has no page setup: US Letter where it is the norm, A4 elsewhere.
     private static var paperSize: CGSize {
         let letter: Set = ["US", "CA", "MX", "PH", "CL", "CO", "VE", "GT", "PR"]
