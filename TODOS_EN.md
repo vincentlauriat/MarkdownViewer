@@ -85,3 +85,4 @@ Legend: `[ ]` to do · `[~]` in progress · `[x]` done · `[-]` cancelled
 - [x] Surface `evaluateJavaScript` errors through `os.Logger` (app + QL) and `console.error` in render.js catches
 - [x] Drop the private `drawsBackground` KVC in the QL extension (aligned with the crash workaround)
 - [x] CI on GitHub Actions — `.github/workflows/ci.yml`: build + tests on macOS, iOS Simulator build
+- [x] macOS and iOS CI on the maintainer's Mac (2026-12-27) — `Scripts/ci-remote.sh`: tests over SSH, result shown on the commit. No GitHub runner, because the repository is public
