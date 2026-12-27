@@ -103,7 +103,7 @@ final class ExportPDFTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: folder) }
 
         var pages: [Int] = [], heights: [CGFloat] = [], lines: [String] = []
-        for width in [390.0, 1000.0] {
+        for (width, scale) in [(390.0, 1.0), (390.0, 2.0), (1000.0, 1.0)] {
             let host = UIHostingController(rootView: MarkdownViewer.WebView(markdown: markdown))
             let window = UIWindow(windowScene: scene)
             window.frame = CGRect(x: 0, y: 0, width: width, height: 700)
@@ -120,17 +120,17 @@ final class ExportPDFTests: XCTestCase {
                 if await evaluate("document.querySelector('.mermaid svg') != null") as? Bool == true { break }
                 try await Task.sleep(nanoseconds: 50_000_000)
             }
-            let state = "[innerWidth, document.body.offsetWidth, document.body.offsetHeight, scrollY, visualViewport.scale]"
-            // The phone preview is also zoomed in: the PDF does not depend on it.
-            if width < 500 { web.scrollView.setZoomScale(2, animated: false) }
+            let state = "[innerWidth, document.body.offsetWidth, document.body.offsetHeight, scrollY, scrollX, visualViewport.scale]"
+            // Zoomed in and moved aside, the preview comes back to the same place.
+            if scale > 1 { web.scrollView.setZoomScale(scale, animated: false) }
             try await Task.sleep(nanoseconds: 300_000_000)
-            _ = await evaluate("scrollTo(0, 900)")
+            _ = await evaluate("scrollTo(\(scale > 1 ? 80 : 0), 900)")
             try await Task.sleep(nanoseconds: 300_000_000)
             let beforeExport = await evaluate(state) as? [Double]
             let before = try XCTUnwrap(beforeExport)
-            XCTAssertEqual(before[3], 900)
+            XCTAssertEqual(before[3...], [900, scale > 1 ? 80 : 0, scale])
 
-            let output = folder.appendingPathComponent("\(Int(width)).pdf")
+            let output = folder.appendingPathComponent("\(Int(width))-\(Int(scale)).pdf")
             try await PreviewPDF.write({ web }, to: output)
             try await Task.sleep(nanoseconds: 1_000_000_000)
             let afterExport = await evaluate(state) as? [Double]
@@ -150,9 +150,9 @@ final class ExportPDFTests: XCTestCase {
             pages.append(document.pageCount)
             XCTAssertFalse(document.findString("Last marker", withOptions: []).isEmpty)
         }
-        XCTAssertEqual(pages[0], pages[1])
-        XCTAssertEqual(lines[0], lines[1])
-        XCTAssertEqual(heights[0], heights[1], accuracy: 0.5)
+        XCTAssertEqual(Set(pages).count, 1, "\(pages)")
+        XCTAssertEqual(Set(lines).count, 1, "\(lines)")
+        XCTAssertLessThan(heights.max()! - heights.min()!, 0.5)
         XCTAssertLessThan(heights[0], 18, "text at its nominal size")
     }
 }

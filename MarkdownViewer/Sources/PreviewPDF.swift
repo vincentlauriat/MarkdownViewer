@@ -35,17 +35,21 @@ enum PreviewPDF {
         let width = ((paper.width - 72) * 96 / 72).rounded()
         // The side padding of the page follows the screen, and the sheet has its margins.
         let fitPaper = """
-            window.screenScrollY = scrollY;
+            window.screenScroll = [scrollX, scrollY];
             document.documentElement.style.width = '\(Int(width))px';
             document.body.style.paddingInline = '0';
             """
         let cover = page().flatMap(coverScreen)
         defer {
-            page()?.evaluateJavaScript("""
+            let restore = """
                 document.documentElement.style.width = document.body.style.paddingInline = '';
-                scrollTo(0, window.screenScrollY || 0);
-                """)
-            cover.map(uncoverScreen)
+                if (window.screenScroll) scrollTo(...window.screenScroll);
+                """
+            if let web = page() {
+                web.evaluateJavaScript(restore) { _, _ in cover.map(uncoverScreen) }
+            } else {
+                cover.map(uncoverScreen)
+            }
         }
         #endif
         guard width > 0, paper.width > 72, paper.height > 72, zoom > 0 else {
@@ -102,7 +106,12 @@ enum PreviewPDF {
             let rect = CGRect(x: 0, y: start * zoom, width: width, height: (end - start) * zoom)
             config.rect = rect
             let slice = try await pdf(page, config)
-            guard let web = page(), web.bounds.width == viewWidth, web.pageZoom == zoom,
+            #if os(macOS)
+            let sameWidth = page()?.bounds.width == viewWidth
+            #else
+            let sameWidth = true  // the layout does not depend on the screen
+            #endif
+            guard let web = page(), sameWidth, web.pageZoom == zoom,
                   web.navigationDelegate === coordinator, coordinator.settledGeneration == generation,
                   let provider = CGDataProvider(data: slice as CFData),
                   let page = CGPDFDocument(provider)?.page(at: 1) else {
@@ -125,6 +134,7 @@ enum PreviewPDF {
     private static func coverScreen(_ web: WKWebView) -> UIView? {
         guard let cover = web.snapshotView(afterScreenUpdates: false) else { return nil }
         cover.frame = web.frame
+        cover.autoresizingMask = web.autoresizingMask
         web.superview?.addSubview(cover)
         return cover
     }

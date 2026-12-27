@@ -525,6 +525,10 @@ extension WebView {
 
         private func printDocument() {
             guard let webView, isActiveWebView() else { return }
+            #if os(iOS)
+            // The page has the layout of the exported sheet for now.
+            guard !exporting else { return }
+            #endif
             flushPending()
             holdPaper()
             webView.whenPreviewReady(includingImages: true) { [weak self, weak webView] result in
