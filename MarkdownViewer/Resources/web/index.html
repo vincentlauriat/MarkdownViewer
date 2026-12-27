@@ -105,9 +105,11 @@
         .code-tools .code-tools-row { display: none; }
         .mermaid svg { max-width: 100%; height: auto; }
         .markdown-body pre, .markdown-body pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
-        .markdown-body table { display: table; width: auto; zoom: var(--paper-zoom, 1); }
-        .markdown-body table :is(th, td) { border-width: calc(1px / var(--paper-zoom, 1)); }  /* a thinner line is not drawn */
-        .markdown-body table.paper-break :is(th, td) { overflow-wrap: anywhere; padding-inline: 4px; }
+        /* Not `zoom`: older WebKit does not include it in the sizes a script reads. */
+        .markdown-body table { display: table; width: auto; font-size: calc(1em * var(--paper-scale, 1)); }
+        .markdown-body table :is(th, td) { padding: calc(6px * var(--paper-scale, 1)) calc(13px * var(--paper-scale, 1)); }
+        .markdown-body table.paper-break :is(th, td) { overflow-wrap: anywhere; padding-inline: 2px; }
+        .markdown-body table.paper-fixed { table-layout: fixed; width: 100%; }
     </style>
 </head>
 <body data-theme="light">

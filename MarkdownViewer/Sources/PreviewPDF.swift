@@ -157,6 +157,14 @@ enum PreviewPDF {
         try (data as Data).write(to: url, options: .atomic)
     }
 
+    /// Run before printing. WebKit lays a page out at 1.25 CSS pixels per point of paper.
+    static func fitPrint(zoom: CGFloat) -> String {
+        #if os(macOS)
+        let paperSize = NSPrintInfo.shared.paperSize
+        #endif
+        return "fitPrint(\(Int((paperSize.width - 72) * 1.25 / zoom)))"
+    }
+
     #if os(iOS)
     /// A picture of the preview hides the page while it has the width of the paper.
     private static func coverScreen(_ web: WKWebView) -> UIView? {
@@ -175,7 +183,7 @@ enum PreviewPDF {
     }
 
     /// iOS has no page setup: US Letter where it is the norm, A4 elsewhere.
-    private static var paperSize: CGSize {
+    static var paperSize: CGSize {
         let letter: Set = ["US", "CA", "MX", "PH", "CL", "CO", "VE", "GT", "PR"]
         return letter.contains(Locale.current.region?.identifier ?? "")
             ? CGSize(width: 612, height: 792) : CGSize(width: 595, height: 842)

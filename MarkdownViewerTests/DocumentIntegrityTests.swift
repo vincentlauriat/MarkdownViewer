@@ -251,8 +251,10 @@ final class DocumentIntegrityTests: XCTestCase {
 
     func testPrintFitsWideContentInThePage() async throws { try await checkWideContent(printed: true) }
 
-    private func checkWideContent(printed: Bool) async throws {
-        let columns = printed ? 7 : 10  // the printed page is laid out narrower than this window
+    func testZoomedPrintFitsWideContentInThePage() async throws { try await checkWideContent(printed: true, zoom: 1.5) }
+
+    private func checkWideContent(printed: Bool, zoom: CGFloat = 1) async throws {
+        let columns = printed ? (zoom > 1 ? 4 : 7) : 10  // the printed page is laid out narrower than this window
         let code = "let start = 1; " + String(repeating: "call(argument); ", count: 30) + "codeEnd()"
         let table = "| " + (0..<columns).map { "Heading\($0)" }.joined(separator: " | ") + " | TableEnd |\n"
             + "|" + String(repeating: "---|", count: columns + 1) + "\n"
@@ -266,6 +268,7 @@ final class DocumentIntegrityTests: XCTestCase {
         let view = try XCTUnwrap(web)
         view.window?.setContentSize(NSSize(width: 1700, height: 500))  // half for the editor
         try await wait { view.bounds.width > 700 }
+        view.pageZoom = zoom
         _ = try await view.evaluateJavaScript("document.getElementById('content').classList.add('code-tools'); scrollTo(0, 120)")
         let link = try await view.evaluateJavaScript("document.querySelector('.code-tools-row a').textContent")
         let copy = try XCTUnwrap(link as? String)
@@ -273,7 +276,7 @@ final class DocumentIntegrityTests: XCTestCase {
         let before = try await view.evaluateJavaScript(state) as? [Double]
         let output = folder.appendingPathComponent("wide.pdf")
         if printed {
-            _ = try await view.evaluateJavaScript("fitPrint()")
+            _ = try await view.evaluateJavaScript(PreviewPDF.fitPrint(zoom: zoom))
             let info = try XCTUnwrap(NSPrintInfo.shared.copy() as? NSPrintInfo)
             info.topMargin = 36; info.bottomMargin = 36
             info.leftMargin = 36; info.rightMargin = 36
@@ -290,9 +293,17 @@ final class DocumentIntegrityTests: XCTestCase {
         }
         try await pause()
         let after = try await view.evaluateJavaScript(state) as? [Double]
-        XCTAssertEqual(after, before, "preview left as it was")
+        for (now, then) in zip(try XCTUnwrap(after), try XCTUnwrap(before)) {
+            XCTAssertEqual(now, then, accuracy: 1, "preview left as it was")  // heights are rounded
+        }
         XCTAssertGreaterThan(try XCTUnwrap(before)[2], 0, "copy link shown on the screen")
 
+        let scales = try await view.evaluateJavaScript(
+            "[...document.querySelectorAll('table')].map(t => [t.style.getPropertyValue('--paper-scale'), t.className].join())")
+        let styles = try XCTUnwrap(scales as? [String])
+        XCTAssertFalse(styles[0].contains("paper"), "words kept whole: \(styles)")
+        XCTAssertGreaterThan(try XCTUnwrap(Double(styles[0].dropLast())), 0.6, "\(styles)")
+        XCTAssertEqual(styles[2], ",", "normal size")
         let document = try XCTUnwrap(PDFDocument(url: output))
         for marker in ["codeEnd()", "TableEnd", "CellEnd", "Ω", "Last marker"] {
             let found = try XCTUnwrap(document.findString(marker, withOptions: []).first, marker)
