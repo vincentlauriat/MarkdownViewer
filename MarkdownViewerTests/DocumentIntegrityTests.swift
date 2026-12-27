@@ -245,6 +245,46 @@ final class DocumentIntegrityTests: XCTestCase {
         }
     }
 
+    /// Paper does not scroll: long code wraps, a wide table shrinks to the page, and the
+    /// link that copies a code block stays on the screen.
+    func testExportFitsWideContentInThePage() async throws {
+        let code = "let start = 1; " + String(repeating: "call(argument); ", count: 30) + "codeEnd()"
+        let table = "| " + (0..<18).map { "Heading\($0)" }.joined(separator: " | ") + " | TableEnd |\n"
+            + "|" + String(repeating: "---|", count: 19) + "\n"
+            + "| " + (0..<18).map { "value\($0)" }.joined(separator: " | ") + " | CellEnd |"
+        let text = "# Wide\n\n```swift\n\(code)\n```\n\n\(table)\n\n| Small | Fits |\n|---|---|\n| one | two |\n\nLast marker"
+        try text.write(to: url, atomically: true, encoding: .utf8)
+        try await wait { self.editor.string.hasPrefix("# Wide") }
+        try await pause()
+        let view = try XCTUnwrap(web)
+        _ = try await view.evaluateJavaScript("document.getElementById('content').classList.add('code-tools'); scrollTo(0, 120)")
+        let link = try await view.evaluateJavaScript("document.querySelector('.code-tools-row a').textContent")
+        let copy = try XCTUnwrap(link as? String)
+        let state = "[scrollY, document.body.offsetHeight, document.querySelector('.code-tools-row').offsetHeight]"
+        let before = try await view.evaluateJavaScript(state) as? [Double]
+        let output = folder.appendingPathComponent("wide.pdf")
+        try await PreviewPDF.write({ view }, to: output)
+        try await pause()
+        let after = try await view.evaluateJavaScript(state) as? [Double]
+        XCTAssertEqual(after, before, "preview left as it was")
+        XCTAssertGreaterThan(try XCTUnwrap(before)[2], 0, "copy link shown on the screen")
+
+        let document = try XCTUnwrap(PDFDocument(url: output))
+        for marker in ["codeEnd()", "TableEnd", "CellEnd", "Last marker"] {
+            let found = try XCTUnwrap(document.findString(marker, withOptions: []).first, marker)
+            let page = try XCTUnwrap(found.pages.first)
+            let box = found.bounds(for: page)
+            XCTAssertLessThanOrEqual(box.maxX, page.bounds(for: .mediaBox).width - 35, marker)
+            XCTAssertGreaterThan(box.height, 4, "\(marker) is readable")
+        }
+        XCTAssertTrue(document.findString(copy, withOptions: []).isEmpty, "copy link")
+        // Only the table that needs it is made smaller.
+        let small = try XCTUnwrap(document.findString("Fits", withOptions: []).first)
+        let normal = try XCTUnwrap(document.findString("Last marker", withOptions: []).first)
+        XCTAssertEqual(small.bounds(for: try XCTUnwrap(small.pages.first)).height,
+                       normal.bounds(for: try XCTUnwrap(normal.pages.first)).height, accuracy: 1)
+    }
+
     /// Paper is white whatever theme the window shows: dark text, light diagrams.
     func testExportIsDarkTextOnWhiteInDarkTheme() async throws {
         let body = "Some text to print.\n\n```mermaid\ngraph TD\n  A[Start] --> B[End]\n```\n\n```swift\nlet x = 1\n```"

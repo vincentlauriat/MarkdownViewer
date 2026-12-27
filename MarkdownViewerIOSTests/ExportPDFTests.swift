@@ -166,4 +166,51 @@ final class ExportPDFTests: XCTestCase {
         XCTAssertLessThan(heights.max()! - heights.min()!, 0.5)
         XCTAssertLessThan(heights[0], 18, "text at its nominal size")
     }
+
+    /// Paper does not scroll: long code wraps, a wide table shrinks to the page, and the
+    /// link that copies a code block stays on the screen.
+    func testExportFitsWideContentInThePage() async throws {
+        let code = "let start = 1; " + String(repeating: "call(argument); ", count: 30) + "codeEnd()"
+        let table = "| " + (0..<18).map { "Heading\($0)" }.joined(separator: " | ") + " | TableEnd |\n"
+            + "|" + String(repeating: "---|", count: 19) + "\n"
+            + "| " + (0..<18).map { "value\($0)" }.joined(separator: " | ") + " | CellEnd |"
+        let text = "# Wide\n\n```swift\n\(code)\n```\n\n\(table)\n\n| Small | Fits |\n|---|---|\n| one | two |\n\nLast marker"
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let host = UIHostingController(rootView: MarkdownViewer.WebView(markdown: text))
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 390, height: 700)
+        window.rootViewController = host
+        window.isHidden = false
+        defer { window.isHidden = true }
+        host.view.layoutIfNeeded()
+        func find(_ view: UIView) -> WKWebView? {
+            (view as? WKWebView) ?? view.subviews.lazy.compactMap(find).first
+        }
+        let web = try XCTUnwrap(find(host.view))
+        var link: String?
+        for _ in 0..<600 where link == nil {
+            link = try? await web.evaluateJavaScript("document.querySelector('.code-tools-row a').textContent") as? String
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        let copy = try XCTUnwrap(link)
+        _ = try await web.evaluateJavaScript("document.getElementById('content').classList.add('code-tools'); 0")
+        let output = FileManager.default.temporaryDirectory.appendingPathComponent("wide.pdf")
+        try? FileManager.default.removeItem(at: output)
+        try await PreviewPDF.write({ web }, to: output)
+
+        let document = try XCTUnwrap(PDFDocument(url: output))
+        for marker in ["codeEnd()", "TableEnd", "CellEnd", "Last marker"] {
+            let found = try XCTUnwrap(document.findString(marker, withOptions: []).first, marker)
+            let page = try XCTUnwrap(found.pages.first)
+            let box = found.bounds(for: page)
+            XCTAssertLessThanOrEqual(box.maxX, page.bounds(for: .mediaBox).width - 35, marker)
+            XCTAssertGreaterThan(box.height, 4, "\(marker) is readable")
+        }
+        XCTAssertTrue(document.findString(copy, withOptions: []).isEmpty, "copy link")
+        // Only the table that needs it is made smaller.
+        let small = try XCTUnwrap(document.findString("Fits", withOptions: []).first)
+        let normal = try XCTUnwrap(document.findString("Last marker", withOptions: []).first)
+        XCTAssertEqual(small.bounds(for: try XCTUnwrap(small.pages.first)).height,
+                       normal.bounds(for: try XCTUnwrap(normal.pages.first)).height, accuracy: 1)
+    }
 }
