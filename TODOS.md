@@ -216,9 +216,10 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] 0.14.5 (build 18) publiée le 2026-12-23 : correctif iOS sombre → clair (PR #57) ; DMG notarisé, release GitHub, TestFlight 18 iOS et Mac VALID
 - [x] Mise à jour Sparkle 0.14.4 → 0.14.5 (confirmée par Vincent le 2026-12-23)
 - [x] 0.14.6 (build 19) publiée le 2026-12-23 : menu « ⋯ » iOS (recherche, impression, export PDF), PR #61 ; DMG notarisé, release GitHub, TestFlight 19 iOS et Mac VALID
+- [x] 0.14.7 (build 20) publiée le 2026-12-27 : PDF iOS à la largeur du papier, texte toujours sombre en mode sombre, zoom conservé (PR #64) ; DMG notarisé, release GitHub, TestFlight 20 iOS et Mac envoyés
 - [ ] Vincent : essayer sur iPhone le menu « ⋯ » (recherche, impression, export PDF) et le passage sombre → clair
 - [x] TestFlight iPhone : invitation renvoyée et acceptée le 2026-12-23 (état INSTALLED)
 - [x] iOS : menu d'actions dans la barre (Rechercher, Imprimer, Exporter en PDF via la feuille de partage) — aujourd'hui recherche et impression ne passent que par les raccourcis clavier (⌘F, ⌘P) et l'export PDF est macOS seul ; constaté par Vincent sur iPhone le 2026-12-23 — fait PR #61
-- [x] iOS : PDF exporté à la largeur du papier (texte à 12 pt, même résultat sur iPhone et iPad) au lieu de la largeur de l'écran — fait 2026-12-27, à publier
+- [x] iOS : PDF exporté à la largeur du papier (texte à 12 pt, même résultat sur iPhone et iPad) au lieu de la largeur de l'écran — publié en 0.14.7
 - [ ] Export PDF (Mac et iOS) : un tableau ou un bloc de code plus large que la page est coupé à droite, et le lien « Copier » des blocs de code apparaît dans le PDF
 - [ ] iOS : vérifier que le bouton « ⋯ » reste visible sur un petit iPhone (SE, mini) ; sinon y déplacer Apparence et Frontmatter
