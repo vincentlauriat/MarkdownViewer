@@ -35,18 +35,31 @@ enum PreviewPDF {
         let width = ((paper.width - 72) * 96 / 72).rounded()
         // The side padding of the page follows the screen, and the sheet has its margins.
         let fitPaper = """
-            window.screenScroll = [scrollX, scrollY];
+            window.screenScrollY = scrollY;
             document.documentElement.style.width = '\(Int(width))px';
             document.body.style.paddingInline = '0';
             """
         let cover = page().flatMap(coverScreen)
+        let place = page().map { ($0.scrollView.contentSize, $0.scrollView.contentOffset) }
         defer {
             let restore = """
                 document.documentElement.style.width = document.body.style.paddingInline = '';
-                if (window.screenScroll) scrollTo(...window.screenScroll);
+                scrollTo(0, window.screenScrollY || 0);
                 """
             if let web = page() {
-                web.evaluateJavaScript(restore) { _, _ in cover.map(uncoverScreen) }
+                web.evaluateJavaScript(restore) { _, _ in
+                    Task {
+                        // A script cannot move a zoomed page sideways: put the view back
+                        // itself, once it has the size of the page again.
+                        for _ in 0..<20 where web.scrollView.contentSize != place?.0 {
+                            try? await Task.sleep(nanoseconds: 25_000_000)
+                        }
+                        if let place, web.scrollView.contentSize == place.0 {
+                            web.scrollView.contentOffset = place.1
+                        }
+                        cover.map(uncoverScreen)
+                    }
+                }
             } else {
                 cover.map(uncoverScreen)
             }

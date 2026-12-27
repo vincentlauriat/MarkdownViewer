@@ -120,15 +120,24 @@ final class ExportPDFTests: XCTestCase {
                 if await evaluate("document.querySelector('.mermaid svg') != null") as? Bool == true { break }
                 try await Task.sleep(nanoseconds: 50_000_000)
             }
-            let state = "[innerWidth, document.body.offsetWidth, document.body.offsetHeight, scrollY, scrollX, visualViewport.scale]"
+            let state = "[innerWidth, document.body.offsetWidth, document.body.offsetHeight, scrollY, visualViewport.scale]"
             // Zoomed in and moved aside, the preview comes back to the same place.
-            if scale > 1 { web.scrollView.setZoomScale(scale, animated: false) }
+            // The page may still be setting its own scale: ask until it holds.
+            for _ in 0..<40 where scale > 1 {
+                if await evaluate("visualViewport.scale") as? Double == scale { break }
+                web.scrollView.setZoomScale(scale, animated: false)
+                try await Task.sleep(nanoseconds: 200_000_000)
+            }
             try await Task.sleep(nanoseconds: 300_000_000)
-            _ = await evaluate("scrollTo(\(scale > 1 ? 80 : 0), 900)")
+            _ = await evaluate("scrollTo(0, 900)")
             try await Task.sleep(nanoseconds: 300_000_000)
+            if scale > 1 { web.scrollView.contentOffset.x = 160 }
+            try await Task.sleep(nanoseconds: 300_000_000)
+            let place = web.scrollView.contentOffset
+            XCTAssertEqual(place.x, scale > 1 ? 160 : 0)
             let beforeExport = await evaluate(state) as? [Double]
             let before = try XCTUnwrap(beforeExport)
-            XCTAssertEqual(before[3...], [900, scale > 1 ? 80 : 0, scale])
+            XCTAssertEqual(before[3...], [900, scale])
 
             let output = folder.appendingPathComponent("\(Int(width))-\(Int(scale)).pdf")
             try await PreviewPDF.write({ web }, to: output)
@@ -136,6 +145,8 @@ final class ExportPDFTests: XCTestCase {
             let afterExport = await evaluate(state) as? [Double]
             let after = try XCTUnwrap(afterExport)
             XCTAssertEqual(after, before, "preview left as it was")
+            XCTAssertEqual(web.scrollView.contentOffset.x, place.x, accuracy: 1)
+            XCTAssertEqual(web.scrollView.contentOffset.y, place.y, accuracy: 1)
             XCTAssertEqual(web.superview?.subviews.count, 1, "cover removed")
 
             let document = try XCTUnwrap(PDFDocument(url: output))
