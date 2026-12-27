@@ -169,11 +169,16 @@ final class ExportPDFTests: XCTestCase {
 
     /// Paper does not scroll: long code wraps, a wide table shrinks to the page, and the
     /// link that copies a code block stays on the screen.
-    func testExportFitsWideContentInThePage() async throws {
+    func testExportFitsWideContentInThePage() async throws { try await checkWideContent(printed: false) }
+
+    func testPrintFitsWideContentInThePage() async throws { try await checkWideContent(printed: true) }
+
+    private func checkWideContent(printed: Bool) async throws {
+        let columns = printed ? 7 : 10
         let code = "let start = 1; " + String(repeating: "call(argument); ", count: 30) + "codeEnd()"
-        let table = "| " + (0..<10).map { "Heading\($0)" }.joined(separator: " | ") + " | TableEnd |\n"
-            + "|" + String(repeating: "---|", count: 11) + "\n"
-            + "| " + (0..<10).map { "value\($0)" }.joined(separator: " | ") + " | CellEnd |"
+        let table = "| " + (0..<columns).map { "Heading\($0)" }.joined(separator: " | ") + " | TableEnd |\n"
+            + "|" + String(repeating: "---|", count: columns + 1) + "\n"
+            + "| " + (0..<columns).map { "value\($0)" }.joined(separator: " | ") + " | CellEnd |"
         // Too many columns even at the smallest size: words break, nothing is lost.
         let huge = "|" + String(repeating: " Column |", count: 24) + " Ω |\n|" + String(repeating: "---|", count: 25)
         let text = "# Wide\n\n```swift\n\(code)\n```\n\n\(table)\n\n\(huge)\n\n| Small | Fits |\n|---|---|\n| one | two |\n\nLast marker"
@@ -198,7 +203,22 @@ final class ExportPDFTests: XCTestCase {
         _ = try await web.evaluateJavaScript("document.getElementById('content').classList.add('code-tools'); 0")
         let output = FileManager.default.temporaryDirectory.appendingPathComponent("wide.pdf")
         try? FileManager.default.removeItem(at: output)
-        try await PreviewPDF.write({ web }, to: output)
+        if printed {
+            _ = try await web.evaluateJavaScript(PreviewPDF.fitPrint)
+            let sheet = CGRect(origin: .zero, size: PreviewPDF.paperSize)
+            let renderer = UIPrintPageRenderer()
+            renderer.addPrintFormatter(web.viewPrintFormatter(), startingAtPageAt: 0)
+            renderer.setValue(sheet, forKey: "paperRect")
+            renderer.setValue(sheet.insetBy(dx: 36, dy: 36), forKey: "printableRect")
+            try UIGraphicsPDFRenderer(bounds: sheet).writePDF(to: output) { context in
+                for page in 0..<renderer.numberOfPages {
+                    context.beginPage()
+                    renderer.drawPage(at: page, in: sheet)
+                }
+            }
+        } else {
+            try await PreviewPDF.write({ web }, to: output)
+        }
 
         let document = try XCTUnwrap(PDFDocument(url: output))
         for marker in ["codeEnd()", "TableEnd", "CellEnd", "Ω", "Last marker"] {

@@ -157,12 +157,13 @@ enum PreviewPDF {
         try (data as Data).write(to: url, options: .atomic)
     }
 
-    /// Run before printing. WebKit lays a page out at 1.25 CSS pixels per point of paper.
-    static func fitPrint(zoom: CGFloat) -> String {
+    /// Run before printing. WebKit lays a page out at 1.25 CSS pixels per point of paper,
+    /// whatever the zoom of the window.
+    static var fitPrint: String {
         #if os(macOS)
         let paperSize = NSPrintInfo.shared.paperSize
         #endif
-        return "fitPrint(\(Int((paperSize.width - 72) * 1.25 / zoom)))"
+        return "fitPrint(\(Int((paperSize.width - 72) * 1.25)))"
     }
 
     #if os(iOS)

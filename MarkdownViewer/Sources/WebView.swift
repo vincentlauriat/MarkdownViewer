@@ -535,7 +535,7 @@ extension WebView {
                 switch result {
                 case .success:
                     guard let webView else { self?.releasePaper(); return }
-                    webView.evaluateJavaScript(PreviewPDF.fitPrint(zoom: webView.pageZoom)) { [weak self, weak webView] _, _ in
+                    webView.evaluateJavaScript(PreviewPDF.fitPrint) { [weak self, weak webView] _, _ in
                         if let self, let webView { self.presentPrintPanel(webView) } else { self?.releasePaper() }
                     }
                 case .failure(let error):

@@ -254,7 +254,7 @@ final class DocumentIntegrityTests: XCTestCase {
     func testZoomedPrintFitsWideContentInThePage() async throws { try await checkWideContent(printed: true, zoom: 1.5) }
 
     private func checkWideContent(printed: Bool, zoom: CGFloat = 1) async throws {
-        let columns = printed ? (zoom > 1 ? 4 : 7) : 10  // the printed page is laid out narrower than this window
+        let columns = printed ? 7 : 10  // the printed page is laid out narrower than this window
         let code = "let start = 1; " + String(repeating: "call(argument); ", count: 30) + "codeEnd()"
         let table = "| " + (0..<columns).map { "Heading\($0)" }.joined(separator: " | ") + " | TableEnd |\n"
             + "|" + String(repeating: "---|", count: columns + 1) + "\n"
@@ -276,7 +276,7 @@ final class DocumentIntegrityTests: XCTestCase {
         let before = try await view.evaluateJavaScript(state) as? [Double]
         let output = folder.appendingPathComponent("wide.pdf")
         if printed {
-            _ = try await view.evaluateJavaScript(PreviewPDF.fitPrint(zoom: zoom))
+            _ = try await view.evaluateJavaScript(PreviewPDF.fitPrint)
             let info = try XCTUnwrap(NSPrintInfo.shared.copy() as? NSPrintInfo)
             info.topMargin = 36; info.bottomMargin = 36
             info.leftMargin = 36; info.rightMargin = 36
