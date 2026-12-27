@@ -289,6 +289,45 @@
         });
     }
 
+    /// Lay the page out as on paper, for a PDF export: that capture shows the screen styles.
+    window.setPaper = function (on) {
+        document.getElementById('paper-style').media = on ? 'all' : 'print';
+        if (on) fitTables();
+    };
+
+    /// Before printing on a page of this width: sizes used by the print styles only.
+    window.fitPrint = function (width) {
+        const root = document.documentElement.style, body = document.body.style;
+        const before = [root.width, body.paddingInline, scrollX, scrollY];
+        root.width = width + 'px';
+        body.paddingInline = Math.min(Math.max(20, width * 0.06), 64) + 'px';  // as in the page
+        setPaper(true);
+        setPaper(false);
+        [root.width, body.paddingInline] = before;
+        scrollTo(before[2], before[3]);
+    };
+
+    function fitTables() {
+        const edge = target.getBoundingClientRect().right;
+        for (const table of target.querySelectorAll('table')) {
+            table.style.removeProperty('--paper-scale');
+            table.classList.remove('paper-break', 'paper-fixed');
+            const excess = () => {
+                const box = table.getBoundingClientRect();
+                return box.right > edge + 1 ? box.width / (edge - box.left) : 1;
+            };
+            // Smaller, but still readable. In steps: small text is spaced out a little more.
+            let scale = 1;
+            for (let i = 0; i < 5 && scale > 0.6 && excess() > 1; i++) {
+                scale = Math.max(scale * 0.99 / excess(), 0.6);
+                table.style.setProperty('--paper-scale', scale);
+            }
+            // Still too wide: break inside the words, then give all columns the same width.
+            if (excess() > 1) table.classList.add('paper-break');
+            if (excess() > 1) table.classList.add('paper-fixed');
+        }
+    }
+
     window.copyCode = function (index) {
         const el = target.querySelectorAll('pre > code[data-language]')[index];
         if (!el) return null;

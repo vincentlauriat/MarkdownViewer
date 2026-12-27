@@ -28,6 +28,13 @@ enum PreviewPDF {
         let paper = NSPrintInfo.shared.paperSize
         let width = viewWidth
         let fitPaper = ""
+        defer {
+            // Wrapped code changes the height of the page: go back to the same line.
+            page()?.evaluateJavaScript("""
+                setPaper(false);
+                if (window.screenScroll) { scrollTo(...screenScroll); delete window.screenScroll; }
+                """)
+        }
         #else
         // A phone screen is much narrower than paper: lay the page out at the width
         // of the sheet, 96 CSS pixels per inch, so that text prints at its nominal size.
@@ -35,7 +42,6 @@ enum PreviewPDF {
         let width = ((paper.width - 72) * 96 / 72).rounded()
         // The side padding of the page follows the screen, and the sheet has its margins.
         let fitPaper = """
-            window.screenScrollY = scrollY;
             document.documentElement.style.width = '\(Int(width))px';
             document.body.style.paddingInline = '0';
             """
@@ -43,8 +49,9 @@ enum PreviewPDF {
         let place = page().map { ($0.scrollView.contentSize, $0.scrollView.contentOffset, $0.scrollView.zoomScale) }
         defer {
             let restore = """
+                setPaper(false);
                 document.documentElement.style.width = document.body.style.paddingInline = '';
-                scrollTo(0, window.screenScrollY || 0);
+                scrollTo(0, window.screenScroll?.[1] || 0);
                 """
             if let web = page() {
                 web.evaluateJavaScript(restore) { [weak web] _, _ in
@@ -80,7 +87,9 @@ enum PreviewPDF {
         // Oversized elements may span several pages.
         let script = """
         (() => {
+            window.screenScroll = [scrollX, scrollY];
             \(fitPaper)
+            setPaper(true);
             const bottom = document.body.getBoundingClientRect().bottom + scrollY;
             const step = Math.floor(\(limit));
             if (!(step > 0 && bottom > 0 && bottom <= step * 2000)) return [];
@@ -148,6 +157,15 @@ enum PreviewPDF {
         try (data as Data).write(to: url, options: .atomic)
     }
 
+    /// Run before printing. WebKit lays a page out at 1.25 CSS pixels per point of paper,
+    /// whatever the zoom of the window.
+    static var fitPrint: String {
+        #if os(macOS)
+        let paperSize = NSPrintInfo.shared.paperSize
+        #endif
+        return "fitPrint(\(Int((paperSize.width - 72) * 1.25)))"
+    }
+
     #if os(iOS)
     /// A picture of the preview hides the page while it has the width of the paper.
     private static func coverScreen(_ web: WKWebView) -> UIView? {
@@ -166,7 +184,7 @@ enum PreviewPDF {
     }
 
     /// iOS has no page setup: US Letter where it is the norm, A4 elsewhere.
-    private static var paperSize: CGSize {
+    static var paperSize: CGSize {
         let letter: Set = ["US", "CA", "MX", "PH", "CL", "CO", "VE", "GT", "PR"]
         return letter.contains(Locale.current.region?.identifier ?? "")
             ? CGSize(width: 612, height: 792) : CGSize(width: 595, height: 842)

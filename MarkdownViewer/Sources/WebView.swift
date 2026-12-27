@@ -524,9 +524,9 @@ extension WebView {
         // MARK: - Print
 
         private func printDocument() {
-            guard let webView, isActiveWebView() else { return }
+            // While exporting, the page has the layout of the sheet.
+            guard let webView, isActiveWebView(), !paper else { return }
             #if os(iOS)
-            // The page has the layout of the exported sheet for now.
             guard !exporting else { return }
             #endif
             flushPending()
@@ -534,7 +534,10 @@ extension WebView {
             webView.whenPreviewReady(includingImages: true, onPaper: true) { [weak self, weak webView] result in
                 switch result {
                 case .success:
-                    if let self, let webView { self.presentPrintPanel(webView) } else { self?.releasePaper() }
+                    guard let webView else { self?.releasePaper(); return }
+                    webView.evaluateJavaScript(PreviewPDF.fitPrint) { [weak self, weak webView] _, _ in
+                        if let self, let webView { self.presentPrintPanel(webView) } else { self?.releasePaper() }
+                    }
                 case .failure(let error):
                     // Closing the window also ends the wait: nothing to report then.
                     guard let self else { return }
@@ -582,7 +585,7 @@ extension WebView {
 
         #if os(macOS)
         private func exportPDF() {
-            guard let webView, isActiveWebView() else { return }
+            guard let webView, isActiveWebView(), !paper else { return }
             let panel = NSSavePanel()
             panel.allowedContentTypes = [.pdf]
             let base = webView.window?.representedURL?.deletingPathExtension().lastPathComponent ?? String(localized: "Untitled")
@@ -598,6 +601,7 @@ extension WebView {
                 }
                 guard webView != nil else { return }
                 Task {
+                    guard self?.paper == false else { return }
                     do { try await PreviewPDF.write({ webView }, to: url) }
                     catch { NSApp.presentError(error) }
                 }
@@ -608,7 +612,7 @@ extension WebView {
         /// to the share sheet (Save to Files, Mail, AirDrop…).
         private func exportPDF() {
             // One export at a time: a second tap would stack a second share sheet.
-            guard let webView, isActiveWebView(), !exporting else { return }
+            guard let webView, isActiveWebView(), !exporting, !paper else { return }
             exporting = true
             let base = documentURL?.deletingPathExtension().lastPathComponent ?? String(localized: "Untitled")
             // A folder per export: two documents of the same name never share a file.
