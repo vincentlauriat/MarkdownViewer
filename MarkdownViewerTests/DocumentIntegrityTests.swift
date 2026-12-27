@@ -247,11 +247,16 @@ final class DocumentIntegrityTests: XCTestCase {
 
     /// Paper does not scroll: long code wraps, a wide table shrinks to the page, and the
     /// link that copies a code block stays on the screen.
-    func testExportFitsWideContentInThePage() async throws {
+    func testExportFitsWideContentInThePage() async throws { try await checkWideContent(printed: false) }
+
+    func testPrintFitsWideContentInThePage() async throws { try await checkWideContent(printed: true) }
+
+    private func checkWideContent(printed: Bool) async throws {
+        let columns = printed ? 7 : 10  // the printed page is laid out narrower than this window
         let code = "let start = 1; " + String(repeating: "call(argument); ", count: 30) + "codeEnd()"
-        let table = "| " + (0..<10).map { "Heading\($0)" }.joined(separator: " | ") + " | TableEnd |\n"
-            + "|" + String(repeating: "---|", count: 11) + "\n"
-            + "| " + (0..<10).map { "value\($0)" }.joined(separator: " | ") + " | CellEnd |"
+        let table = "| " + (0..<columns).map { "Heading\($0)" }.joined(separator: " | ") + " | TableEnd |\n"
+            + "|" + String(repeating: "---|", count: columns + 1) + "\n"
+            + "| " + (0..<columns).map { "value\($0)" }.joined(separator: " | ") + " | CellEnd |"
         // Too many columns even at the smallest size: words break, nothing is lost.
         let huge = "|" + String(repeating: " Column |", count: 24) + " Ω |\n|" + String(repeating: "---|", count: 25)
         let text = "# Wide\n\n```swift\n\(code)\n```\n\n\(table)\n\n\(huge)\n\n| Small | Fits |\n|---|---|\n| one | two |\n\nLast marker"
@@ -267,7 +272,22 @@ final class DocumentIntegrityTests: XCTestCase {
         let state = "[scrollY, document.body.offsetHeight, document.querySelector('.code-tools-row').offsetHeight]"
         let before = try await view.evaluateJavaScript(state) as? [Double]
         let output = folder.appendingPathComponent("wide.pdf")
-        try await PreviewPDF.write({ view }, to: output)
+        if printed {
+            _ = try await view.evaluateJavaScript("fitPrint()")
+            let info = try XCTUnwrap(NSPrintInfo.shared.copy() as? NSPrintInfo)
+            info.topMargin = 36; info.bottomMargin = 36
+            info.leftMargin = 36; info.rightMargin = 36
+            info.jobDisposition = .save
+            info.dictionary()[NSPrintInfo.AttributeKey.jobSavingURL] = output
+            let operation = view.printOperation(with: info)
+            operation.showsPrintPanel = false
+            operation.showsProgressPanel = false
+            operation.view?.frame = NSRect(x: 0, y: 0, width: 800, height: 1100)
+            operation.runModal(for: try XCTUnwrap(view.window), delegate: nil, didRun: nil, contextInfo: nil)
+            try await wait { PDFDocument(url: output) != nil }
+        } else {
+            try await PreviewPDF.write({ view }, to: output)
+        }
         try await pause()
         let after = try await view.evaluateJavaScript(state) as? [Double]
         XCTAssertEqual(after, before, "preview left as it was")

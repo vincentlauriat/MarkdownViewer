@@ -292,7 +292,23 @@
     /// Lay the page out as on paper, for a PDF export: that capture shows the screen styles.
     window.setPaper = function (on) {
         document.getElementById('paper-style').media = on ? 'all' : 'print';
-        if (!on) return;
+        if (on) fitTables();
+    };
+
+    /// Before printing: sizes used by the print styles only. WebKit lays a page out at 1.25
+    /// CSS pixels per point: 650 for the width of an A4 sheet between its margins.
+    window.fitPrint = function () {
+        const root = document.documentElement.style, body = document.body.style;
+        const before = [root.width, body.paddingInline, scrollX, scrollY];
+        root.width = '650px';
+        body.paddingInline = '39px';
+        setPaper(true);
+        setPaper(false);
+        [root.width, body.paddingInline] = before;
+        scrollTo(before[2], before[3]);
+    };
+
+    function fitTables() {
         const edge = target.getBoundingClientRect().right;
         for (const table of target.querySelectorAll('table')) {
             table.style.removeProperty('--paper-zoom');
@@ -310,7 +326,7 @@
             // Still too wide: break inside the words.
             if (excess() > 1) table.classList.add('paper-break');
         }
-    };
+    }
 
     window.copyCode = function (index) {
         const el = target.querySelectorAll('pre > code[data-language]')[index];

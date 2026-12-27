@@ -534,7 +534,10 @@ extension WebView {
             webView.whenPreviewReady(includingImages: true, onPaper: true) { [weak self, weak webView] result in
                 switch result {
                 case .success:
-                    if let self, let webView { self.presentPrintPanel(webView) } else { self?.releasePaper() }
+                    guard let webView else { self?.releasePaper(); return }
+                    webView.evaluateJavaScript("fitPrint()") { [weak self, weak webView] _, _ in
+                        if let self, let webView { self.presentPrintPanel(webView) } else { self?.releasePaper() }
+                    }
                 case .failure(let error):
                     // Closing the window also ends the wait: nothing to report then.
                     guard let self else { return }

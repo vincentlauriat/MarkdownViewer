@@ -221,5 +221,5 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] TestFlight iPhone : invitation renvoyée et acceptée le 2026-12-23 (état INSTALLED)
 - [x] iOS : menu d'actions dans la barre (Rechercher, Imprimer, Exporter en PDF via la feuille de partage) — aujourd'hui recherche et impression ne passent que par les raccourcis clavier (⌘F, ⌘P) et l'export PDF est macOS seul ; constaté par Vincent sur iPhone le 2026-12-23 — fait PR #61
 - [x] iOS : PDF exporté à la largeur du papier (texte à 12 pt, même résultat sur iPhone et iPad) au lieu de la largeur de l'écran — publié en 0.14.7
-- [ ] Export PDF (Mac et iOS) : un tableau ou un bloc de code plus large que la page est coupé à droite, et le lien « Copier » des blocs de code apparaît dans le PDF
+- [x] Export PDF et impression (Mac et iOS) : code long renvoyé à la ligne, tableau trop large réduit pour tenir dans la page, lien « Copier » masqué — fait 2026-12-27, à publier
 - [ ] iOS : vérifier que le bouton « ⋯ » reste visible sur un petit iPhone (SE, mini) ; sinon y déplacer Apparence et Frontmatter
