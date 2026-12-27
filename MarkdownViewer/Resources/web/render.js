@@ -289,6 +289,29 @@
         });
     }
 
+    /// Lay the page out as on paper, for a PDF export: that capture shows the screen styles.
+    window.setPaper = function (on) {
+        document.getElementById('paper-style').media = on ? 'all' : 'print';
+        if (!on) return;
+        const edge = target.getBoundingClientRect().right;
+        for (const table of target.querySelectorAll('table')) {
+            table.style.removeProperty('--paper-zoom');
+            table.classList.remove('paper-break');
+            const excess = () => {
+                const box = table.getBoundingClientRect();
+                return box.right > edge + 1 ? box.width / (edge - box.left) : 1;
+            };
+            // Smaller, but still readable. In steps: small text is spaced out a little more.
+            let zoom = 1;
+            for (let i = 0; i < 5 && zoom > 0.6 && excess() > 1; i++) {
+                zoom = Math.max(zoom * 0.99 / excess(), 0.6);
+                table.style.setProperty('--paper-zoom', zoom);
+            }
+            // Still too wide: break inside the words.
+            if (excess() > 1) table.classList.add('paper-break');
+        }
+    };
+
     window.copyCode = function (index) {
         const el = target.querySelectorAll('pre > code[data-language]')[index];
         if (!el) return null;

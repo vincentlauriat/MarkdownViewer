@@ -171,10 +171,12 @@ final class ExportPDFTests: XCTestCase {
     /// link that copies a code block stays on the screen.
     func testExportFitsWideContentInThePage() async throws {
         let code = "let start = 1; " + String(repeating: "call(argument); ", count: 30) + "codeEnd()"
-        let table = "| " + (0..<18).map { "Heading\($0)" }.joined(separator: " | ") + " | TableEnd |\n"
-            + "|" + String(repeating: "---|", count: 19) + "\n"
-            + "| " + (0..<18).map { "value\($0)" }.joined(separator: " | ") + " | CellEnd |"
-        let text = "# Wide\n\n```swift\n\(code)\n```\n\n\(table)\n\n| Small | Fits |\n|---|---|\n| one | two |\n\nLast marker"
+        let table = "| " + (0..<10).map { "Heading\($0)" }.joined(separator: " | ") + " | TableEnd |\n"
+            + "|" + String(repeating: "---|", count: 11) + "\n"
+            + "| " + (0..<10).map { "value\($0)" }.joined(separator: " | ") + " | CellEnd |"
+        // Too many columns even at the smallest size: words break, nothing is lost.
+        let huge = "|" + String(repeating: " Column |", count: 24) + " Ω |\n|" + String(repeating: "---|", count: 25)
+        let text = "# Wide\n\n```swift\n\(code)\n```\n\n\(table)\n\n\(huge)\n\n| Small | Fits |\n|---|---|\n| one | two |\n\nLast marker"
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let host = UIHostingController(rootView: MarkdownViewer.WebView(markdown: text))
         let window = UIWindow(windowScene: scene)
@@ -199,7 +201,7 @@ final class ExportPDFTests: XCTestCase {
         try await PreviewPDF.write({ web }, to: output)
 
         let document = try XCTUnwrap(PDFDocument(url: output))
-        for marker in ["codeEnd()", "TableEnd", "CellEnd", "Last marker"] {
+        for marker in ["codeEnd()", "TableEnd", "CellEnd", "Ω", "Last marker"] {
             let found = try XCTUnwrap(document.findString(marker, withOptions: []).first, marker)
             let page = try XCTUnwrap(found.pages.first)
             let box = found.bounds(for: page)
