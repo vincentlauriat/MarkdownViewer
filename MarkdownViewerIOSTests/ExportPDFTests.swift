@@ -87,4 +87,72 @@ final class ExportPDFTests: XCTestCase {
         let themeAfter = await evaluate("document.body.dataset.theme") as? String
         XCTAssertEqual(themeAfter, "dark")
     }
+
+    /// The page is laid out for the paper, not for the screen: a phone and a wide
+    /// iPad window give the same PDF, and the preview is left as it was.
+    func testExportHasTheWidthOfThePaper() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let prose = String(repeating: "Some words to fill a line of text. ", count: 12)
+        let body = (0..<40).map { "Paragraph \($0). \(prose)" }.joined(separator: "\n\n")
+        let wide = "| " + (0..<14).map { "Column \($0)" }.joined(separator: " | ") + " |\n"
+            + "|" + String(repeating: "---|", count: 14) + "\n"
+            + "| " + (0..<14).map { "value\($0)" }.joined(separator: " | ") + " |"
+        let markdown = "# Exported\n\n\(body)\n\n```mermaid\ngraph LR\n  A[Start] --> B[End]\n```\n\n\(wide)\n\nLast marker"
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        var pages: [Int] = [], heights: [CGFloat] = [], lines: [String] = []
+        for width in [390.0, 1000.0] {
+            let host = UIHostingController(rootView: MarkdownViewer.WebView(markdown: markdown))
+            let window = UIWindow(windowScene: scene)
+            window.frame = CGRect(x: 0, y: 0, width: width, height: 700)
+            window.rootViewController = host
+            window.isHidden = false
+            defer { window.isHidden = true }
+            host.view.layoutIfNeeded()
+            func find(_ view: UIView) -> WKWebView? {
+                (view as? WKWebView) ?? view.subviews.lazy.compactMap(find).first
+            }
+            let web = try XCTUnwrap(find(host.view))
+            func evaluate(_ script: String) async -> Any? { try? await web.evaluateJavaScript(script) }
+            for _ in 0..<600 {
+                if await evaluate("document.querySelector('.mermaid svg') != null") as? Bool == true { break }
+                try await Task.sleep(nanoseconds: 50_000_000)
+            }
+            let state = "[innerWidth, document.body.offsetWidth, document.body.offsetHeight, scrollY, visualViewport.scale]"
+            // The phone preview is also zoomed in: the PDF does not depend on it.
+            if width < 500 { web.scrollView.setZoomScale(2, animated: false) }
+            try await Task.sleep(nanoseconds: 300_000_000)
+            _ = await evaluate("scrollTo(0, 900)")
+            try await Task.sleep(nanoseconds: 300_000_000)
+            let beforeExport = await evaluate(state) as? [Double]
+            let before = try XCTUnwrap(beforeExport)
+            XCTAssertEqual(before[3], 900)
+
+            let output = folder.appendingPathComponent("\(Int(width)).pdf")
+            try await PreviewPDF.write({ web }, to: output)
+            try await Task.sleep(nanoseconds: 1_000_000_000)
+            let afterExport = await evaluate(state) as? [Double]
+            let after = try XCTUnwrap(afterExport)
+            XCTAssertEqual(after, before, "preview left as it was")
+            XCTAssertEqual(web.superview?.subviews.count, 1, "cover removed")
+
+            let document = try XCTUnwrap(PDFDocument(url: output))
+            let start = try XCTUnwrap(document.findString("Paragraph 0.", withOptions: []).first)
+            let page = try XCTUnwrap(start.pages.first)
+            let line = start.bounds(for: page)
+            // Inside the margins, 12 pt text: 16 CSS pixels at 96 per inch.
+            XCTAssertEqual(line.minX, 36, accuracy: 1)
+            heights.append(line.height)
+            start.extendForLineBoundaries()
+            lines.append(start.string ?? "")
+            pages.append(document.pageCount)
+            XCTAssertFalse(document.findString("Last marker", withOptions: []).isEmpty)
+        }
+        XCTAssertEqual(pages[0], pages[1])
+        XCTAssertEqual(lines[0], lines[1])
+        XCTAssertEqual(heights[0], heights[1], accuracy: 0.5)
+        XCTAssertLessThan(heights[0], 18, "text at its nominal size")
+    }
 }
