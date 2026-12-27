@@ -47,15 +47,15 @@ enum PreviewPDF {
                 scrollTo(0, window.screenScrollY || 0);
                 """
             if let web = page() {
-                web.evaluateJavaScript(restore) { _, _ in
-                    Task {
+                web.evaluateJavaScript(restore) { [weak web] _, _ in
+                    Task { [weak web] in
                         // A script cannot move a zoomed page sideways: put the view back
                         // itself, once it has the size of the page again.
-                        for _ in 0..<20 where web.scrollView.contentSize != place?.0 {
+                        for _ in 0..<20 where web != nil && web?.scrollView.contentSize != place?.0 {
                             try? await Task.sleep(nanoseconds: 25_000_000)
                         }
-                        if let place, web.scrollView.contentSize == place.0 {
-                            web.scrollView.contentOffset = place.1
+                        if let place, web?.scrollView.contentSize == place.0 {
+                            web?.scrollView.contentOffset = place.1
                         }
                         cover.map(uncoverScreen)
                     }
