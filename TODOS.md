@@ -217,9 +217,10 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] Mise à jour Sparkle 0.14.4 → 0.14.5 (confirmée par Vincent le 2026-12-23)
 - [x] 0.14.6 (build 19) publiée le 2026-12-23 : menu « ⋯ » iOS (recherche, impression, export PDF), PR #61 ; DMG notarisé, release GitHub, TestFlight 19 iOS et Mac VALID
 - [x] 0.14.7 (build 20) publiée le 2026-12-27 : PDF iOS à la largeur du papier, texte toujours sombre en mode sombre, zoom conservé (PR #64) ; DMG notarisé, release GitHub, TestFlight 20 iOS et Mac envoyés
+- [x] 0.14.8 (build 21) publiée le 2026-12-28 : code et tableaux larges tiennent dans la page des PDF et à l'impression, lien « Copier » masqué (PR #68) ; DMG notarisé, release GitHub, TestFlight 21 iOS et Mac envoyés
 - [ ] Vincent : essayer sur iPhone le menu « ⋯ » (recherche, impression, export PDF) et le passage sombre → clair
 - [x] TestFlight iPhone : invitation renvoyée et acceptée le 2026-12-23 (état INSTALLED)
 - [x] iOS : menu d'actions dans la barre (Rechercher, Imprimer, Exporter en PDF via la feuille de partage) — aujourd'hui recherche et impression ne passent que par les raccourcis clavier (⌘F, ⌘P) et l'export PDF est macOS seul ; constaté par Vincent sur iPhone le 2026-12-23 — fait PR #61
 - [x] iOS : PDF exporté à la largeur du papier (texte à 12 pt, même résultat sur iPhone et iPad) au lieu de la largeur de l'écran — publié en 0.14.7
-- [x] Export PDF et impression (Mac et iOS) : code long renvoyé à la ligne, tableau trop large réduit pour tenir dans la page, lien « Copier » masqué — fait 2026-12-27, à publier
+- [x] Export PDF et impression (Mac et iOS) : code long renvoyé à la ligne, tableau trop large réduit pour tenir dans la page, lien « Copier » masqué — publié en 0.14.8
 - [ ] iOS : vérifier que le bouton « ⋯ » reste visible sur un petit iPhone (SE, mini) ; sinon y déplacer Apparence et Frontmatter
