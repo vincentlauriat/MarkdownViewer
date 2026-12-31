@@ -10,6 +10,7 @@ versions = dict(re.findall(r'^([A-Z_]+)="([0-9.]+)"$', script, re.MULTILINE))
 names = {
     "MARKDOWN_IT": "markdown-it",
     "MIT_TASKLISTS": "markdown-it-task-lists",
+    "MIT_FOOTNOTE": "markdown-it-footnote",
     "HLJS": "highlight.js",
     "KATEX": "katex",
     "MERMAID": "mermaid",

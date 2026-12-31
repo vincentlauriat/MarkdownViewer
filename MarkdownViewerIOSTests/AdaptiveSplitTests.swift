@@ -6,7 +6,7 @@ import XCTest
 private struct SplitFixture: View {
     @State private var draft = "# Hello"
     var body: some View {
-        AdaptiveSplitView(text: $draft, highlightCurrentLine: true,
+        AdaptiveSplitView(editor: MarkdownEditor(text: $draft),
                           preview: MarkdownViewer.WebView(markdown: draft))
     }
 }

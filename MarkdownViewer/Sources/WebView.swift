@@ -23,6 +23,7 @@ struct WebView: NSViewRepresentable {
     var imagePolicy: ImagePolicy = .block
     var allowHTTP = false
     var reading = StoredReading()
+    var syncScroll = false
 
     func makeCoordinator() -> Coordinator { Coordinator(commands: commands) }
 
@@ -54,6 +55,7 @@ struct WebView: UIViewRepresentable {
     var imagePolicy: ImagePolicy = .block
     var allowHTTP = false
     var reading = StoredReading()
+    var syncScroll = false
 
     func makeCoordinator() -> Coordinator { Coordinator(commands: commands) }
 
@@ -80,6 +82,7 @@ extension WebView {
     @MainActor fileprivate static func makeWebView(for coordinator: Coordinator) -> WKWebView {
         let config = PreviewPolicy.configuration()
         config.setURLSchemeHandler(coordinator.images, forURLScheme: "mdasset")
+        config.userContentController.add(ScrollReceiver(coordinator), name: "previewScroll")
         #if os(macOS) && DEBUG
         // Web Inspector (private WebKit KVC switch) — Debug builds only.
         config.preferences.setValue(true, forKey: "developerExtrasEnabled")
@@ -154,6 +157,9 @@ extension WebView {
         private var imagePolicy = ImagePolicy.block
         private var allowHTTP = false
         private var reading = StoredReading()
+        private var syncScroll = false
+        private var waitingScroll: ScrollPosition?
+        private var scrolling = false
         private var pendingRender: Task<Void, Never>?
         private var generation = 0
         private var stops = 0
@@ -217,6 +223,7 @@ extension WebView {
         private func installWebView() {
             let old = webView
             let new = WebView.makeWebView(for: self)
+            scrolling = false
             #if os(macOS)
             new.pageZoom = zoom
             let hadFocus = (old?.window?.firstResponder as? NSView)?.isDescendant(of: container) == true
@@ -393,6 +400,11 @@ extension WebView {
                 guard let index = note.userInfo?["index"] as? Int else { return }
                 self?.scrollToHeading(index: index)
             }
+            observe(.editorScrolled) { [weak self] note in
+                guard let self, self.syncScroll, let position = note.object as? ScrollPosition else { return }
+                self.waitingScroll = position
+                self.sendScroll()
+            }
             observe(.exportPDFActiveDocument) { [weak self] _ in self?.exportPDF() }
         }
 
@@ -454,6 +466,7 @@ extension WebView {
             let policyChanged = imagePolicy != view.imagePolicy || documentURL != view.fileURL
             let visibilityChanged = lastFrontmatterVisible != view.showFrontmatter
             allowHTTP = view.allowHTTP
+            syncScroll = view.syncScroll
             documentURL = view.fileURL
             imagePolicy = view.imagePolicy
             images.configure(document: documentURL, remote: imagePolicy == .allow)
@@ -669,6 +682,25 @@ extension WebView {
         }
         #endif
 
+        // MARK: - Synchronized scrolling
+
+        /// One call at a time, always with the latest position: the editor moves faster than the page.
+        private func sendScroll() {
+            guard !scrolling, bundleReady, !paper, let webView, let position = waitingScroll else { return }
+            waitingScroll = nil
+            scrolling = true
+            webView.evaluateJavaScript("window.scrollToLine(\(position.line), \(position.atEnd))") { [weak self] _, _ in
+                self?.scrolling = false
+                self?.sendScroll()
+            }
+        }
+
+        fileprivate func previewScrolled(_ body: Any) {
+            guard syncScroll, !paper, let body = body as? [String: Any],
+                  let line = body["line"] as? Double, line.isFinite, let atEnd = body["atEnd"] as? Bool else { return }
+            commands.post(name: .previewScrolled, object: ScrollPosition(line: line, atEnd: atEnd))
+        }
+
         // MARK: - Outline
 
         private func scrollToHeading(index: Int) {
@@ -766,6 +798,18 @@ extension WebView {
                 commands.removeObserver(token)
             }
         }
+    }
+}
+
+/// WebKit keeps its message handler alive: it must not keep the coordinator too.
+@MainActor
+private final class ScrollReceiver: NSObject, WKScriptMessageHandler {
+    private weak var coordinator: WebView.Coordinator?
+
+    init(_ coordinator: WebView.Coordinator) { self.coordinator = coordinator }
+
+    func userContentController(_: WKUserContentController, didReceive message: WKScriptMessage) {
+        coordinator?.previewScrolled(message.body)
     }
 }
 

@@ -237,6 +237,17 @@
         }
       }
     },
+    "Bold" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gras"
+          }
+        }
+      }
+    },
     "Cannot export PDF" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -310,6 +321,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fermer (Échap)"
+          }
+        }
+      }
+    },
+    "Continue lists and close brackets while typing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuer les listes et fermer les crochets pendant la saisie"
           }
         }
       }
@@ -424,6 +446,17 @@
         }
       }
     },
+    "Editor" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Éditeur"
+          }
+        }
+      }
+    },
     "Exit Focus" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -442,6 +475,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Exporter en PDF…"
+          }
+        }
+      }
+    },
+    "Find and Replace in Source…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher et remplacer dans la source…"
           }
         }
       }
@@ -501,6 +545,17 @@
         }
       }
     },
+    "Format" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Format"
+          }
+        }
+      }
+    },
     "GitHub Dark" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -530,6 +585,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Masquer l’en-tête YAML"
+          }
+        }
+      }
+    },
+    "Italic" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Italique"
           }
         }
       }
@@ -574,6 +640,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Interligne · %.1f"
+          }
+        }
+      }
+    },
+    "Link" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lien"
           }
         }
       }
@@ -1029,6 +1106,17 @@
         }
       }
     },
+    "Save the document first: images are placed in a folder next to it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrez d’abord le document : les images sont placées dans un dossier à côté de lui."
+          }
+        }
+      }
+    },
     "Save your changes manually to avoid losing edits." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1150,6 +1238,28 @@
         }
       }
     },
+    "Synchronize Scrolling in Split" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchroniser le défilement en mode Côte à côte"
+          }
+        }
+      }
+    },
+    "Synchronize scrolling in Split" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchroniser le défilement en mode Côte à côte"
+          }
+        }
+      }
+    },
     "System" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1212,6 +1322,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Thème"
+          }
+        }
+      }
+    },
+    "This image cannot be read." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette image est illisible."
           }
         }
       }

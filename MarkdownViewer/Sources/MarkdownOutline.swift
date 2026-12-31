@@ -197,6 +197,11 @@ enum MarkdownOutline {
         guard !rest.trimmingCharacters(in: .whitespaces).isEmpty else { return false }
         guard setextLevel(line) == nil else { return false }
         guard let first = rest.first, first != ">" else { return false }
+        // A footnote takes its line: `---` below it is a rule, not an underline.
+        if rest.hasPrefix("[^"), let close = rest.firstIndex(of: "]"), rest[close...].hasPrefix("]:"),
+           close > rest.index(rest.startIndex, offsetBy: 2), !rest[..<close].contains(where: \.isWhitespace) {
+            return false
+        }
         if first == "-" || first == "*" || first == "+" {
             let next = rest.dropFirst().first
             if next == nil || next == " " || next == "\t" { return false }

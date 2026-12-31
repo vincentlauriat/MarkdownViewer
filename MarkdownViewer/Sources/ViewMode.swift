@@ -76,8 +76,7 @@ extension SplitFrames {
 /// Keep both native views mounted when folding or rotating, so the editor
 /// retains first responder, selection and its undo manager.
 struct AdaptiveSplitView: View {
-    @Binding var text: String
-    let highlightCurrentLine: Bool
+    let editor: MarkdownEditor
     let preview: WebView
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -94,7 +93,7 @@ struct AdaptiveSplitView: View {
                     .opacity(frames == nil ? 0 : 1)
                     .allowsHitTesting(frames != nil)
                     .accessibilityHidden(frames == nil)
-                MarkdownEditor(text: $text, highlightCurrentLine: highlightCurrentLine)
+                editor
                     .frame(width: source.width, height: source.height)
                     .position(x: source.midX, y: source.midY)
             }

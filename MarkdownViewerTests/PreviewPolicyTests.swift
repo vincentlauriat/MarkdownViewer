@@ -114,6 +114,7 @@ final class PreviewPolicyTests: XCTestCase {
         try await check("window.setReadingStyle(\(StoredReading().rawValue)); document.getElementById('content').style.maxWidth === '880px'")
         try await check("!!document.querySelector('.mermaid svg')")
         try await checkMath(in: view)
+        try await checkExtensions(in: view)
         // With Mermaid 10.9.1 this chart looped forever.
         let gantt = """
         ```mermaid
@@ -300,5 +301,30 @@ extension PreviewPolicyTests {
         XCTAssertEqual(many as? Int, 10000, "Later formulas stay as source")
         let escaped = try await view.evaluateJavaScript(#"renderMarkdown('$<img src=x onerror=alert(1)>$'); document.querySelector('#content img') === null"#)
         XCTAssertEqual(escaped as? Bool, true)
+    }
+
+    /// Footnotes, GitHub alerts and wiki links.
+    @MainActor
+    private func checkExtensions(in view: WKWebView) async throws {
+        let cases: [(source: String, check: String)] = [
+            ("a[^1]\n\n[^1]: note", "c.querySelector('.footnotes li').id === 'fn1' && c.querySelector('sup a').hash === '#fn1'"),
+            ("x^[2]", "c.textContent.trim() === 'x^[2]'"),
+            ("> [!WARNING]\n> Hot", "c.querySelector('.markdown-alert-warning').children.length === 2 && !c.querySelector('blockquote')"),
+            ("> [!TIP]", "c.querySelector('blockquote').textContent.trim() === '[!TIP]'"),
+            ("> [!OTHER]\n> a", "!!c.querySelector('blockquote')"),
+            ("[[My Note|label]]", "c.querySelector('a').href === 'mddoc://open/?path=My%2520Note.md' && c.textContent.trim() === 'label'"),
+            ("[[#A title]]\n\n# A title", "c.querySelector('a').getAttribute('href') === '#a-title'"),
+            ("![[pic.png]]", "c.querySelector('img').src.startsWith('mdasset:')"),
+            ("[[javascript:alert(1)]]", "c.querySelector('a').protocol === 'mddoc:'"),
+            ("[[1]](https://example.org)", "c.querySelector('a').href === 'https://example.org/' && c.textContent.trim() === '[1]'"),
+            ("if [[ -f x ]]; `[[a]]`", "!c.querySelector('a')"),
+            ("---\na: 1\n---\n# T\n\n```js\nx\n```", "c.querySelector('h1').dataset.line === '3' && c.querySelector('pre[data-line]').dataset.line === '5'"),
+        ]
+        for item in cases {
+            let value = try await view.callAsyncJavaScript(
+                "renderMarkdown(input, 'ask'); await window.renderReady; const c = document.getElementById('content'); return \(item.check)",
+                arguments: ["input": item.source], in: nil, contentWorld: .page)
+            XCTAssertEqual(value as? Bool, true, item.source)
+        }
     }
 }
