@@ -102,21 +102,23 @@ final class EditorAssistTests: XCTestCase {
         let (window, view, saved) = try makeEditor("- a")
         defer { window.close() }
         let undo = try XCTUnwrap(view.undoManager)
-        undo.groupsByEvent = false
-        func step(_ action: () -> Void) { undo.beginUndoGrouping(); action(); undo.endUndoGrouping() }
-        step { view.doCommand(by: #selector(NSResponder.insertNewline(_:))) }
+        func type(_ text: String) { view.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0)) }
+        view.doCommand(by: #selector(NSResponder.insertNewline(_:)))
         XCTAssertEqual(view.string, "- a\n- ")
         XCTAssertEqual(saved(), "- a\n- ")
-        step { view.insertText("(", replacementRange: NSRange(location: NSNotFound, length: 0)) }
+        type("(")
         XCTAssertEqual(view.string, "- a\n- ()")
         XCTAssertEqual(view.selectedRange().location, 7)
-        step { view.insertText("b", replacementRange: NSRange(location: NSNotFound, length: 0)) }
-        view.insertText(")", replacementRange: NSRange(location: NSNotFound, length: 0))
+        type("b")
+        type(")")
         XCTAssertEqual(view.string, "- a\n- (b)")
         XCTAssertEqual(view.selectedRange().location, 9)
-        while undo.canUndo { undo.undo() }
+        // Everything typed during one event is one step.
+        undo.undo()
         XCTAssertEqual(view.string, "- a")
         XCTAssertEqual(saved(), "- a")
+        undo.redo()
+        XCTAssertEqual(view.string, "- a\n- (b)")
     }
 
     @MainActor

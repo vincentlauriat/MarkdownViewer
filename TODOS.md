@@ -200,6 +200,12 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 - [x] TestFlight 16 : export PDF sur fond blanc, « ça fonctionne » (Vincent, 2026-12-22)
 - [x] lauriat.fr : page 0.14.3 envoyée par FTP, en ligne identique à `bad7961` (2026-12-22)
 
+## Rendu enrichi, Split synchronisé et aide à la saisie (non publié)
+
+- [x] Notes de bas de page, alertes GitHub, wikilinks, défilement synchronisé, aide à la saisie, rechercher et remplacer dans la source, images collées (Mac)
+- [ ] Vincent : essayer à la main le défilement synchronisé au trackpad et la saisie de `` ` `` et `~` au clavier français (touches mortes)
+- [ ] Images collées dans la version App Store : vérifier l'écriture dans `assets/` avec et sans accès accordé au dossier
+
 ## Dette technique & qualité (identifiée le 2026-07-02, socle livré le 2026-07-02 — branch `chore/quality-foundation`)
 
 - [x] Supprimer les projets périmés `MarkdownViewer 2.xcodeproj` / `MarkdownViewer 3.xcodeproj`

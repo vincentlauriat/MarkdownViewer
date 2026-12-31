@@ -82,6 +82,15 @@ graph LR
 > "Simplicity is the ultimate sophistication."
 > — Leonardo da Vinci
 
+## Notes, alertes et liens
+
+> [!TIP]
+> Une alerte GitHub.
+
+Une phrase avec une note[^1] et un lien vers [[sample-long|un autre document]].
+
+[^1]: Le retour en fin de note ramène au texte.
+
 ---
 
 Made with ❤️ + SwiftUI + WKWebView

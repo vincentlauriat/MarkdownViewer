@@ -74,6 +74,12 @@ Legend: `[ ]` to do · `[~]` in progress · `[x]` done · `[-]` cancelled
 - [ ] App Store distribution (signing + sandbox + review process)
 - [ ] Migrate `highlight.js` → Shiki if syntax-highlighting quality becomes a bottleneck
 
+## Richer rendering, synchronized Split and typing help (unreleased)
+
+- [x] Footnotes, GitHub alerts, wiki links, synchronized scrolling, typing help, find and replace in the source, pasted images (Mac)
+- [ ] Try synchronized scrolling with a trackpad, and typing `` ` `` and `~` on a French keyboard (dead keys)
+- [ ] Pasted images in the App Store copy: check writing to `assets/` with and without access to the folder
+
 ## Tech debt & quality (identified 2026-07-02, foundation shipped 2026-07-02)
 
 - [x] First automated tests — `MarkdownViewerTests` target (hosted), 25 tests across 3 suites: `WebPipelineTests`, `HighlighterTests`, `FileWatcherTests`

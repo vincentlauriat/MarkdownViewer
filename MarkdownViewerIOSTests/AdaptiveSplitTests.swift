@@ -73,4 +73,33 @@ final class AdaptiveSplitTests: XCTestCase {
         XCTAssertEqual(original.selectedRange, afterEdit)
         XCTAssertEqual(original.text, "# Hello Duo!")
     }
+
+    func testTypingHelpInTheEditor() throws {
+        final class Box { var text = "é🐈\n- a" }
+        let box = Box()
+        let host = UIHostingController(rootView: MarkdownEditor(text: Binding(get: { box.text }, set: { box.text = $0 })))
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = host
+        window.isHidden = false
+        defer { window.isHidden = true }
+        host.view.layoutIfNeeded()
+        func find(_ view: UIView) -> UITextView? { (view as? UITextView) ?? view.subviews.lazy.compactMap(find).first }
+        let view = try XCTUnwrap(find(host.view))
+        // Typing asks the delegate first; insertText called from code does not.
+        func type(_ text: String) {
+            let range = view.selectedRange
+            if view.delegate?.textView?(view, shouldChangeTextIn: range, replacementText: text) != false { view.insertText(text) }
+        }
+        view.selectedRange = NSRange(location: view.text.utf16.count, length: 0)
+        type("\n")
+        type("(")
+        type("b")
+        type(")")
+        XCTAssertEqual(view.text, "é🐈\n- a\n- (b)")
+        XCTAssertEqual(box.text, view.text)
+        XCTAssertEqual(view.selectedRange.location, view.text.utf16.count)
+        view.undoManager?.undo()
+        XCTAssertNotEqual(view.text, "é🐈\n- a\n- (b)")
+    }
 }

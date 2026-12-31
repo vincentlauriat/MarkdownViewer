@@ -117,6 +117,10 @@ Total initial de 44 à 71 jours, hors surcoût Duo. Les trois premiers sprints s
 
 ## 0.16 — Édition légère
 
+- [x] Premier lot : listes et citations continuées, paires, ⌘B, ⌘I, ⇧⌘K, rechercher et remplacer dans la source (⌥⌘F). Voir [EditorAssistTests](MarkdownViewerTests/EditorAssistTests.swift).
+- [x] Défilement synchronisé dans les deux sens, désactivable. Voir testSplitPanesFollowEachOther.
+- [x] Images collées ou déposées sur Mac, rangées dans `assets/`. Voir testPastedImagesAreStoredNextToTheDocument.
+
 - [ ] Continuer listes, numérotation et citations. Gérer indentation, tabulations, espaces, fermeture des délimiteurs, déplacement et duplication de lignes, commentaires, sélection et accès à une ligne.
 - [ ] Tester les raccourcis proposés face aux conventions natives. ⌘B/I pour gras et italique, ⌘⇧K/C pour lien et code, ⌘⇧7/8/9 pour listes numérotées, simples et tâches, ⌘L pour une ligne, ⌥↑/↓ pour déplacer, ⌘D pour dupliquer.
 - [ ] Mapper les lignes aux blocs HTML. Synchroniser le défilement dans les deux sens sans boucle, permettre de le désactiver, retrouver la source au clic, surligner brièvement le bloc et conserver la position au changement de mode.
@@ -126,6 +130,8 @@ Total initial de 44 à 71 jours, hors surcoût Duo. Les trois premiers sprints s
 **Validation** — Tester annuler/rétablir, sauvegarde et réouverture après chaque famille d’actions. Vérifier la synchronisation sur un document avec images et diagrammes de hauteurs variables.
 
 ## 0.17 — Rendu Markdown enrichi
+
+- [x] Alertes GitHub, notes de bas de page et wikilinks relatifs au document. Voir checkExtensions dans [PreviewPolicyTests](MarkdownViewerTests/PreviewPolicyTests.swift).
 
 - [ ] Profils CommonMark, GitHub Flavored Markdown, compatibilité Obsidian et personnalisé. Prioriser alertes GitHub, notes de bas de page, ancres GitHub, [TOC] et tâches interactives. Puis wikilinks, callouts et surlignage. Enfin définitions et codes emoji.
 - [ ] Blocs de code avec copie, langage, numéros facultatifs, retour à la ligne, plein écran, lignes mises en évidence et thème indépendant. Comparer Highlight.js et Shiki avant toute migration.
