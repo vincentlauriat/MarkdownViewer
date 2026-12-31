@@ -116,6 +116,8 @@ final class EditorAssistTests: XCTestCase {
         // Everything typed during one event is one step.
         undo.undo()
         XCTAssertEqual(view.string, "- a")
+        // AppKit reports an undo to the delegate on the next turn of the run loop.
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
         XCTAssertEqual(saved(), "- a")
         undo.redo()
         XCTAssertEqual(view.string, "- a\n- (b)")
