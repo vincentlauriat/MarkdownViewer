@@ -68,10 +68,32 @@ final class EditorAssistTests: XCTestCase {
         XCTAssertEqual(LineIndex("").starts, [0])
     }
 
+    /// Headings expected around a footnote that takes several lines.
+    static let footnotes: [(source: String, titles: [String])] = [
+        ("[^1]: note\nmore\n---\n\n# T", ["T"]),
+        ("[^1]: note\nmore\n===\n---\n\n# T", ["T"]),
+        ("text\n[^1]: note\nmore\n---\n\n# T", ["T"]),
+        ("[^1]: note\nmore\n\nTitle\n---\n\n# T", ["Title", "T"]),
+        ("[^1]: note\nmore\n# A\nTitle\n---", ["A", "Title"]),
+        ("[^1]: note\nmore\n---\nTitle\n---", ["Title"]),
+        ("[^1]: note\n***\nTitle\n---", ["Title"]),
+        ("[^1]: note\n```\nx\n```\nTitle\n---", ["Title"]),
+        ("[^1]:\nTitle\n---", ["Title"]),
+        ("[^1]: # h\nTitle\n---", ["Title"]),
+        ("[^1]: note\n    ---\nTitle\n---", ["Title"]),
+        ("[^1]: note\n\n    more\nend\n---\n\n# T", ["T"]),
+        ("[^1]: note\n$$\nx\n$$\nend\n---\n\n# T", ["T"]),
+        ("***\n---\n\n# T", ["T"]),
+    ]
+
     /// The outline and the page must number the same headings.
     func testFootnoteAboveARuleIsNotAHeading() {
         XCTAssertEqual(MarkdownOutline.headings(in: "a[^1]\n\n[^1]: note\n---\n\n# T").map(\.title), ["T"])
         XCTAssertEqual(MarkdownOutline.headings(in: "[^] a\n---").count, 1)
+        // The same cases are rendered by PreviewPolicyTests.checkExtensions.
+        for (source, titles) in Self.footnotes {
+            XCTAssertEqual(MarkdownOutline.headings(in: source).map(\.title), titles, source)
+        }
     }
 
     // MARK: - Native editor
@@ -120,6 +142,120 @@ final class EditorAssistTests: XCTestCase {
         XCTAssertEqual(saved(), "- a")
         undo.redo()
         XCTAssertEqual(view.string, "- a\n- (b)")
+    }
+
+    @MainActor
+    private func find(_ action: NSTextFinder.Action, in view: NSTextView) {
+        let sender = NSMenuItem()
+        sender.tag = action.rawValue
+        view.performTextFinderAction(sender)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+    }
+
+    /// The searched text is shared by all apps: give it back.
+    @MainActor
+    private func keepSearchedText() {
+        let old = NSPasteboard(name: .find).string(forType: .string)
+        addTeardownBlock { @MainActor in
+            NSPasteboard(name: .find).clearContents()
+            if let old { NSPasteboard(name: .find).setString(old, forType: .string) }
+        }
+    }
+
+    /// Only typing surrounds the selection.
+    @MainActor
+    func testReplacingOrPastingOneCharacterReplacesTheSelection() throws {
+        keepSearchedText()
+        let (window, view, saved) = try makeEditor("a word here")
+        defer { window.close() }
+        let word = NSRange(location: 2, length: 4)
+        view.setSelectedRange(word)
+        find(.setSearchString, in: view)
+        find(.showReplaceInterface, in: view)
+        func fields(_ view: NSView) -> [NSTextField] { (view as? NSTextField).map { [$0] } ?? view.subviews.flatMap(fields) }
+        let replacement = try XCTUnwrap(fields(try XCTUnwrap(view.enclosingScrollView)).last { $0.isEditable })
+        replacement.stringValue = "_"
+        if let action = replacement.action { NSApp.sendAction(action, to: replacement.target, from: replacement) }
+        view.setSelectedRange(word)
+        find(.replace, in: view)
+        XCTAssertEqual(view.string, "a _ here")
+        XCTAssertEqual(saved(), "a _ here")
+
+        let pasteboard = NSPasteboard(name: .init(UUID().uuidString))
+        defer { pasteboard.releaseGlobally() }
+        pasteboard.clearContents()
+        pasteboard.setString("*", forType: .string)
+        view.setSelectedRange(NSRange(location: 4, length: 4))
+        XCTAssertTrue(view.readSelection(from: pasteboard, type: .string))
+        XCTAssertEqual(view.string, "a _ *")
+
+        view.string = "word"
+        view.setSelectedRange(NSRange(location: 0, length: 4))
+        view.insertText("*", replacementRange: NSRange(location: NSNotFound, length: 0))
+        XCTAssertEqual(view.string, "*word*")
+    }
+
+    private struct SearchFixture: View {
+        let commands: NotificationCenter
+        let mode: ViewMode
+        @State private var showFind = false
+        @State private var query = ""
+
+        var body: some View {
+            MarkdownEditor(text: .constant("word one word two word"), commands: commands)
+                .modifier(SearchCommands(commands: commands, mode: mode, showFind: $showFind, query: $query))
+        }
+    }
+
+    /// In Split, Find Next goes to the pane searched last.
+    @MainActor
+    func testFindNextGoesToThePaneSearchedLast() throws {
+        keepSearchedText()
+        for mode in [ViewMode.split, .code] {
+            let commands = NotificationCenter()
+            let host = NSHostingView(rootView: SearchFixture(commands: commands, mode: mode))
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 400), styleMask: [.titled],
+                                  backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = host
+            window.orderFront(nil)
+            defer { window.close() }
+            var preview: [Bool] = []
+            let token = commands.addObserver(forName: .findRequest, object: nil, queue: nil) {
+                if let forward = $0.userInfo?["forward"] as? Bool { preview.append(forward) }
+            }
+            defer { commands.removeObserver(token) }
+            func editor(_ view: NSView) -> MarkdownTextView? {
+                (view as? MarkdownTextView) ?? view.subviews.lazy.compactMap(editor).first
+            }
+            func post(_ name: Notification.Name) {
+                commands.post(name: name, object: nil)
+                RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+            }
+            host.layoutSubtreeIfNeeded()
+            let view = try XCTUnwrap(editor(host))
+            let first = NSRange(location: 0, length: 4)
+            view.setSelectedRange(first)
+            find(.setSearchString, in: view)
+            if mode == .split {
+                post(.findNext)
+                XCTAssertEqual(preview, [true], "The source was not searched yet")
+                XCTAssertEqual(view.selectedRange(), first)
+            }
+            post(.findAndReplace)
+            view.setSelectedRange(first)
+            post(.findNext)
+            XCTAssertEqual(view.selectedRange(), NSRange(location: 9, length: 4))
+            post(.findPrevious)
+            XCTAssertEqual(view.selectedRange(), first)
+            XCTAssertEqual(preview.count, mode == .split ? 1 : 0)
+            if mode == .split {
+                post(.toggleFindBar)  // back to the preview
+                post(.findPrevious)
+                XCTAssertEqual(preview, [true, false])
+                XCTAssertEqual(view.selectedRange(), first)
+            }
+        }
     }
 
     @MainActor

@@ -74,7 +74,7 @@ final class AdaptiveSplitTests: XCTestCase {
         XCTAssertEqual(original.text, "# Hello Duo!")
     }
 
-    func testTypingHelpInTheEditor() throws {
+    func testTypingHelpInTheEditor() async throws {
         final class Box { var text = "é🐈\n- a" }
         let box = Box()
         let host = UIHostingController(rootView: MarkdownEditor(text: Binding(get: { box.text }, set: { box.text = $0 })))
@@ -91,6 +91,7 @@ final class AdaptiveSplitTests: XCTestCase {
             let range = view.selectedRange
             if view.delegate?.textView?(view, shouldChangeTextIn: range, replacementText: text) != false { view.insertText(text) }
         }
+        XCTAssertTrue(view.becomeFirstResponder())
         view.selectedRange = NSRange(location: view.text.utf16.count, length: 0)
         type("\n")
         type("(")
@@ -101,5 +102,25 @@ final class AdaptiveSplitTests: XCTestCase {
         XCTAssertEqual(view.selectedRange.location, view.text.utf16.count)
         view.undoManager?.undo()
         XCTAssertNotEqual(view.text, "é🐈\n- a\n- (b)")
+
+        // Only typing surrounds the selection, not a paste nor Replace in the find bar.
+        func select() {
+            view.text = "word"
+            view.selectedRange = NSRange(location: 0, length: 4)
+        }
+        select()
+        type("*")
+        XCTAssertEqual(view.text, "*word*")
+        select()
+        UIPasteboard.general.string = "*"
+        view.paste(nil)
+        for _ in 0..<100 where view.text == "word" { try await Task.sleep(nanoseconds: 50_000_000) }
+        XCTAssertEqual(view.text, "*")
+        XCTAssertEqual(box.text, "*")
+        XCTAssertEqual(view.selectedRange, NSRange(location: 1, length: 0))
+        select()
+        view.resignFirstResponder()
+        type("*")
+        XCTAssertEqual(view.text, "*")
     }
 }

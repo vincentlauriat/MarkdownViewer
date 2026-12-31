@@ -81,6 +81,15 @@ enum ImageAssets {
 /// The source editor, which also accepts images.
 final class MarkdownTextView: NSTextView {
     var documentURL: URL?
+    /// True for typed text only: a paste and Replace change the text without insertText.
+    private(set) var isTyping = false
+
+    override func insertText(_ string: Any, replacementRange: NSRange) {
+        let before = isTyping
+        isTyping = true
+        defer { isTyping = before }
+        super.insertText(string, replacementRange: replacementRange)
+    }
 
     private static let imageTypes: [NSPasteboard.PasteboardType] = [.fileURL, .png, .tiff]
 

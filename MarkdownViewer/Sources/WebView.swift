@@ -386,16 +386,12 @@ extension WebView {
             #endif
             observe(.printActiveDocument) { [weak self] _ in self?.printDocument() }
             observe(.findRequest) { [weak self] note in
-                guard let info = note.userInfo,
-                      let query = info["query"] as? String,
-                      let forward = info["forward"] as? Bool
-                else { return }
-                self?.runFind(query: query, forward: forward)
+                // Without a query: the last one again.
+                guard let info = note.userInfo, let forward = info["forward"] as? Bool else { return }
+                self?.runFind(query: info["query"] as? String, forward: forward)
             }
             observe(.retryPreview) { [weak self] _ in self?.retryPreview() }
             observe(.refreshPreview) { [weak self] _ in self?.flush() }
-            observe(.findNext) { [weak self] _ in self?.runFind(query: nil, forward: true) }
-            observe(.findPrevious) { [weak self] _ in self?.runFind(query: nil, forward: false) }
             observe(.scrollToHeadingRequest) { [weak self] note in
                 guard let index = note.userInfo?["index"] as? Int else { return }
                 self?.scrollToHeading(index: index)
@@ -466,6 +462,10 @@ extension WebView {
             let policyChanged = imagePolicy != view.imagePolicy || documentURL != view.fileURL
             let visibilityChanged = lastFrontmatterVisible != view.showFrontmatter
             allowHTTP = view.allowHTTP
+            if syncScroll, !view.syncScroll {
+                waitingScroll = nil
+                stopFollowingEditor()
+            }
             syncScroll = view.syncScroll
             documentURL = view.fileURL
             imagePolicy = view.imagePolicy
@@ -695,6 +695,12 @@ extension WebView {
             }
         }
 
+        /// The next render leaves the page where it is.
+        private func stopFollowingEditor() {
+            guard bundleReady else { return }
+            webView?.evaluateJavaScript("window.stopFollowingEditor()")
+        }
+
         fileprivate func previewScrolled(_ body: Any) {
             guard syncScroll, !paper, let body = body as? [String: Any],
                   let line = body["line"] as? Double, line.isFinite, let atEnd = body["atEnd"] as? Bool else { return }
@@ -720,6 +726,7 @@ extension WebView {
             let q = query ?? lastFindQuery
             guard !q.isEmpty else { return }
             lastFindQuery = q
+            stopFollowingEditor()
             let config = WKFindConfiguration()
             config.backwards = !forward
             config.caseSensitive = false

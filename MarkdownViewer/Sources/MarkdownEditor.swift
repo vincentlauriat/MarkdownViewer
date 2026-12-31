@@ -166,7 +166,8 @@ struct MarkdownEditor: NSViewRepresentable {
         // MARK: Typing help
 
         func textView(_ view: NSTextView, shouldChangeTextIn range: NSRange, replacementString: String?) -> Bool {
-            guard assist, !applying, let typed = replacementString, typed.utf16.count == 1,
+            guard assist, !applying, (view as? MarkdownTextView)?.isTyping == true,
+                  let typed = replacementString, typed.utf16.count == 1,
                   range == view.selectedRange(), !view.hasMarkedText(), view.selectedRanges.count == 1,
                   view.undoManager?.isUndoing != true, view.undoManager?.isRedoing != true,
                   let edit = EditorAssist.typed(typed, in: view.string as NSString, selection: range) else { return true }
@@ -212,7 +213,13 @@ struct MarkdownEditor: NSViewRepresentable {
                 self?.apply(EditorAssist.format(command, in: view.string as NSString, selection: view.selectedRange()), to: view)
             }
             on(.editorFind) { [weak self] note in
-                guard let view = self?.textView, let action = note.object as? NSTextFinder.Action else { return }
+                guard let view = self?.textView, let request = note.object as? EditorFind else { return }
+                let action: NSTextFinder.Action = switch request {
+                case .find: .showFindInterface
+                case .replace: .showReplaceInterface
+                case .next: .nextMatch
+                case .previous: .previousMatch
+                }
                 // The text finder reads its action from the tag of the sender.
                 let sender = NSMenuItem()
                 sender.tag = action.rawValue
@@ -255,6 +262,23 @@ struct MarkdownEditor: NSViewRepresentable {
     }
 }
 #elseif os(iOS)
+final class MarkdownTextView: UITextView, UITextPasteDelegate {
+    private(set) var isPasting = false
+
+    /// UIKit inserts the pasted or dropped text here, some time after `paste` has returned.
+    func textPasteConfigurationSupporting(_ support: any UITextPasteConfigurationSupporting,
+                                          performPasteOf pasted: NSAttributedString, to range: UITextRange) -> UITextRange {
+        isPasting = true
+        defer { isPasting = false }
+        let start = offset(from: beginningOfDocument, to: range.start)
+        replace(range, withText: pasted.string)
+        guard let from = position(from: beginningOfDocument, offset: start),
+              let to = position(from: from, offset: pasted.length),
+              let result = textRange(from: from, to: to) else { return range }
+        return result
+    }
+}
+
 struct MarkdownEditor: UIViewRepresentable {
     @Binding var text: String
     var highlightCurrentLine: Bool = true  // ignoré sur iOS (pas de ruler view)
@@ -266,7 +290,8 @@ struct MarkdownEditor: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
 
     func makeUIView(context: Context) -> UITextView {
-        let textView = UITextView()
+        let textView = MarkdownTextView()
+        textView.pasteDelegate = textView
         textView.delegate = context.coordinator
         textView.font = MarkdownEditor.baseFont
         textView.autocorrectionType = .no
@@ -340,7 +365,9 @@ struct MarkdownEditor: UIViewRepresentable {
         // MARK: Typing help
 
         func textView(_ view: UITextView, shouldChangeTextIn range: NSRange, replacementText typed: String) -> Bool {
-            guard assist, typed.utf16.count == 1, range == view.selectedRange, view.markedTextRange == nil,
+            // Replace, in the find bar, has the keyboard: only typed text is completed.
+            guard assist, view.isFirstResponder, (view as? MarkdownTextView)?.isPasting != true,
+                  typed.utf16.count == 1, range == view.selectedRange, view.markedTextRange == nil,
                   view.undoManager?.isUndoing != true, view.undoManager?.isRedoing != true else { return true }
             let source = view.text as NSString
             guard let edit = typed == "\n" ? EditorAssist.newline(in: source, selection: range)
@@ -375,7 +402,15 @@ struct MarkdownEditor: UIViewRepresentable {
                 self?.apply(EditorAssist.format(command, in: view.text as NSString, selection: view.selectedRange), to: view)
             }
             on(.editorFind) { [weak view] note in
-                view?.findInteraction?.presentFindNavigator(showingReplace: note.object as? Bool ?? false)
+                guard let find = view?.findInteraction, let request = note.object as? EditorFind else { return }
+                switch request {
+                // Without its bar, the system has nothing to search again.
+                case .next where !find.isFindNavigatorVisible, .previous where !find.isFindNavigatorVisible, .find:
+                    find.presentFindNavigator(showingReplace: false)
+                case .replace: find.presentFindNavigator(showingReplace: true)
+                case .next: find.findNext()
+                case .previous: find.findPrevious()
+                }
             }
             on(.previewScrolled) { [weak self, weak view] note in
                 guard let view, let position = note.object as? ScrollPosition else { return }

@@ -204,6 +204,9 @@
         pre.style.whiteSpace = 'pre-wrap';
         pre.textContent = text;
         target.replaceChildren(pre);
+        // No block has a position here: the lines share the height.
+        lineCount = text.split('\n').length;
+        positionsKey = keptY = null;
     }
 
     function setHTML(el, html, images) {
@@ -437,6 +440,8 @@
             return false;
         }
         const work = [];
+        // Until its diagrams are drawn, the page may be too short to stay where it was.
+        if (!editorPosition) keptY ??= scrollY;
         const firstLine = text.slice(0, text.length - body.length).split('\n').length - 1;
         const diagrams = /(?:```|~~~)\s*mermaid\b/i.test(body);
         const code = yaml !== null || /(?:```|~~~)\s*[\w-]+/.test(body);
@@ -468,7 +473,10 @@
                 }
                 if (math && window.katex) renderMath();
                 if (diagrams) await transformMermaid();
-                if (current === revision) followEditor();
+                if (current !== revision) return;
+                if (keptY !== null && keptY !== scrollY) scrollTo(scrollX, keptY);
+                keptY = null;
+                followEditor();
             }).catch(() => {
                 if (current === revision) target.querySelectorAll('.mermaid').forEach(el => {
                     el.textContent = words.noDiagram;
@@ -486,6 +494,7 @@
     // CoreAnimation blit path that aborts on the macOS 26.5 / 27 seeds (see the
     // crash-workaround comments in WebView.swift). Never switch this to 'smooth'.
     window.scrollToHeadingIndex = function (index) {
+        stopFollowingEditor();
         const el = document.getElementById('md-heading-' + index);
         if (el) el.scrollIntoView({ behavior: 'auto', block: 'start' });
     };
@@ -494,6 +503,7 @@
     let lineCount = 0;
     let editorPosition = null;  // where the editor asked to be, until the reader scrolls the page
     let readerUntil = 0;
+    let keptY = null;  // where the page was before a render still in progress
 
     /// [line, y] pairs in increasing order. Footnotes are shown away from their source line.
     let positions, positionsKey;
@@ -535,12 +545,16 @@
     window.scrollToLine = function (line, atEnd = false) {
         readerUntil = 0;
         editorPosition = {line, atEnd};
+        keptY = null;
         followEditor();
     };
 
+    /// The page was moved on purpose, to a heading or a search result: the next render keeps it there.
+    window.stopFollowingEditor = function () { editorPosition = keptY = null; };
+
     // Report only what the reader does: a render also moves the page.
     for (const name of ['wheel', 'touchmove', 'mousedown', 'keydown']) {
-        addEventListener(name, () => { readerUntil = performance.now() + 500; }, {passive: true});
+        addEventListener(name, () => { readerUntil = performance.now() + 500; keptY = null; }, {passive: true});
     }
     addEventListener('scroll', () => {
         const handler = window.webkit?.messageHandlers?.previewScroll;

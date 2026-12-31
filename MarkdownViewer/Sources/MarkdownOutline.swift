@@ -66,6 +66,9 @@ enum MarkdownOutline {
 
         var headings: [OutlineHeading] = []
         var openFence: (marker: Character, length: Int)?
+        // The lines below the text of a footnote belong to it, up to a blank line or another
+        // block. Its next paragraphs are indented, and take the lines below them too.
+        var inFootnote = false, inItsText = false
         var i = 0
 
         while i < lines.count {
@@ -77,24 +80,46 @@ enum MarkdownOutline {
                 continue
             }
             if isIndentedCode(line) {
+                if inFootnote { inItsText = isText(line.trimmingCharacters(in: .whitespaces)) }
                 i += 1
                 continue
             }
+            if line.allSatisfy(\.isWhitespace) {
+                inItsText = false
+                i += 1
+                continue
+            }
+            if isRule(line) { inItsText = false }
+            if !inItsText { inFootnote = false }
             if let fence = opensFence(line) {
+                inFootnote = false
+                inItsText = false
                 openFence = fence
                 i += 1
                 continue
             }
-            if let end = mathBlockEnd(lines, from: i) {
+            // Several lines of formula cannot interrupt a footnote.
+            if let end = mathBlockEnd(lines, from: i), end == i || !inItsText {
+                inFootnote = false
+                inItsText = false
                 i = end + 1
                 continue
             }
             if let atx = atxHeading(line) {
+                inFootnote = false
+                inItsText = false
                 headings.append(OutlineHeading(id: headings.count, level: atx.level, title: atx.title))
                 i += 1
                 continue
             }
-            if i + 1 < lines.count,
+            if let text = footnoteText(line) {
+                inFootnote = true
+                inItsText = isText(text)
+                i += 1
+                continue
+            }
+            if !inItsText,
+               i + 1 < lines.count,
                canStartSetext(line),
                let level = setextLevel(lines[i + 1])
             {
@@ -190,18 +215,33 @@ enum MarkdownOutline {
         return String(head).trimmingCharacters(in: .whitespaces)
     }
 
+    /// What follows `[^1]:`, or nil when the line is not a footnote.
+    private static func footnoteText(_ line: String) -> String? {
+        let rest = withoutIndent(line)
+        guard rest.hasPrefix("[^"), let close = rest.firstIndex(of: "]"), rest[close...].hasPrefix("]:"),
+              close > rest.index(rest.startIndex, offsetBy: 2), !rest[..<close].contains(where: \.isWhitespace) else { return nil }
+        return rest[close...].dropFirst(2).trimmingCharacters(in: .whitespaces)
+    }
+
+    /// Text that goes on with the line below, unlike a heading or a rule.
+    private static func isText(_ line: String) -> Bool {
+        !line.isEmpty && !isRule(line) && setextLevel(line) == nil && atxHeading(line) == nil && opensFence(line) == nil
+    }
+
+    /// `---`, `* * *` or `___`
+    private static func isRule(_ line: String) -> Bool {
+        let marks = line.filter { !$0.isWhitespace }
+        guard marks.count >= 3, let first = marks.first, "-*_".contains(first) else { return false }
+        return marks.allSatisfy { $0 == first }
+    }
+
     /// A setext heading's text line: non-blank, and not something that would make
     /// markdown-it treat the following `---` / `===` as anything else.
     private static func canStartSetext(_ line: String) -> Bool {
         let rest = withoutIndent(line)
         guard !rest.trimmingCharacters(in: .whitespaces).isEmpty else { return false }
-        guard setextLevel(line) == nil else { return false }
+        guard setextLevel(line) == nil, !isRule(line) else { return false }
         guard let first = rest.first, first != ">" else { return false }
-        // A footnote takes its line: `---` below it is a rule, not an underline.
-        if rest.hasPrefix("[^"), let close = rest.firstIndex(of: "]"), rest[close...].hasPrefix("]:"),
-           close > rest.index(rest.startIndex, offsetBy: 2), !rest[..<close].contains(where: \.isWhitespace) {
-            return false
-        }
         if first == "-" || first == "*" || first == "+" {
             let next = rest.dropFirst().first
             if next == nil || next == " " || next == "\t" { return false }

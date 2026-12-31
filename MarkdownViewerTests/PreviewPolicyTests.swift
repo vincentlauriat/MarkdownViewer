@@ -326,5 +326,43 @@ extension PreviewPolicyTests {
                 arguments: ["input": item.source], in: nil, contentWorld: .page)
             XCTAssertEqual(value as? Bool, true, item.source)
         }
+        // The outline numbers the same headings: see testFootnoteAboveARuleIsNotAHeading.
+        for item in EditorAssistTests.footnotes {
+            let titles = try await view.callAsyncJavaScript(
+                "renderMarkdown(input); await renderReady; return [...document.querySelectorAll('[data-slug]')].map(h => h.textContent)",
+                arguments: ["input": item.source], in: nil, contentWorld: .page)
+            XCTAssertEqual(titles as? [String], item.titles, item.source)
+        }
+        // A heading chosen in the outline stays in place during the next render.
+        let kept = try await view.callAsyncJavaScript("""
+            const text = Array.from({length: 60}, (_, i) => '# H' + i + '\\n\\ntext').join('\\n\\n');
+            renderMarkdown(text); await renderReady;
+            scrollToLine(20);
+            const editor = scrollY;
+            scrollToHeadingIndex(40);
+            const heading = scrollY;
+            renderMarkdown(text + 'x'); await renderReady;
+            return editor > 0 && heading > editor && Math.abs(scrollY - heading) < 2;
+            """, arguments: [:], in: nil, contentWorld: .page)
+        XCTAssertEqual(kept as? Bool, true, "The preview went back to the editor's line")
+        // Diagrams drawn again above it do not move it either, even near the end of the page.
+        let drift = try await view.callAsyncJavaScript("""
+            const graph = '```mermaid\\ngraph TD\\n' + Array.from({length: 12}, (_, i) => `A${i}-->A${i + 1}`).join('\\n') + '\\n```\\n\\n';
+            const text = '# top\\n\\n' + graph + graph + '# Last\\n\\n' + 'x\\n\\n'.repeat(15);
+            renderMarkdown(text); await renderReady;
+            scrollToHeadingIndex(1);
+            const y = scrollY;
+            renderMarkdown(text + 'y'); renderMarkdown(text + 'yz'); await renderReady;
+            return y > 0 ? Math.abs(scrollY - y) : -1;
+            """, arguments: [:], in: nil, contentWorld: .page)
+        XCTAssertEqual(try XCTUnwrap(drift as? Double), 0, accuracy: 2)
+        // Plain text has no block positions: its lines share the height.
+        let plain = try await view.callAsyncJavaScript("""
+            renderMarkdown('one line'); await renderReady;
+            renderPlain(Array.from({length: 300}, (_, i) => 'line ' + i).join('\\n'));
+            scrollToLine(150);
+            return scrollY / document.documentElement.scrollHeight;
+            """, arguments: [:], in: nil, contentWorld: .page)
+        XCTAssertEqual(try XCTUnwrap(plain as? Double), 0.5, accuracy: 0.05)
     }
 }

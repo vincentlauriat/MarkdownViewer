@@ -274,21 +274,7 @@ struct ContentView: View {
 
     var body: some View {
         watchedContent
-        .onReceive(commands.publisher(for: .toggleFindBar)) { _ in
-            if effectiveMode == .code { findInSource(replace: false); return }
-            if showFind { showFind = false; findQuery = "" } else { showFind = true }
-        }
-        .onReceive(commands.publisher(for: .findAndReplace)) { _ in
-            if effectiveMode != .preview { findInSource(replace: true) }
-        }
-        #if os(macOS)
-        .onReceive(commands.publisher(for: .findNext)) { _ in
-            if effectiveMode == .code { commands.post(name: .editorFind, object: NSTextFinder.Action.nextMatch) }
-        }
-        .onReceive(commands.publisher(for: .findPrevious)) { _ in
-            if effectiveMode == .code { commands.post(name: .editorFind, object: NSTextFinder.Action.previousMatch) }
-        }
-        #endif
+        .modifier(SearchCommands(commands: commands, mode: effectiveMode, showFind: $showFind, query: $findQuery))
         .onReceive(commands.publisher(for: .toggleViewMode)) { _ in
             // Cycle uniquement parmi les modes disponibles pour la plateforme
             let modes = availableModes
@@ -484,7 +470,7 @@ struct ContentView: View {
         // Find and print otherwise need a hardware keyboard (⌘F, ⌘P).
         ToolbarItem(placement: .primaryAction) {
             Menu {
-                Button { effectiveMode == .code ? findInSource(replace: false) : (showFind = true) } label: { Label("Find…", systemImage: "magnifyingglass") }
+                Button { effectiveMode == .code ? post(.toggleFindBar) : (showFind = true) } label: { Label("Find…", systemImage: "magnifyingglass") }
                 Button { post(.printActiveDocument) } label: { Label("Print…", systemImage: "printer") }
                     .disabled(effectiveMode == .code)
                 Button { post(.exportPDFActiveDocument) } label: { Label("Export as PDF…", systemImage: "arrow.down.doc") }
@@ -521,16 +507,6 @@ struct ContentView: View {
         Color(nsColor: .textBackgroundColor)
         #else
         Color(uiColor: .systemBackground)
-        #endif
-    }
-
-    /// The editor uses the find bar of the system, which also replaces.
-    private func findInSource(replace: Bool) {
-        #if os(macOS)
-        commands.post(name: .editorFind,
-                      object: replace ? NSTextFinder.Action.showReplaceInterface : .showFindInterface)
-        #else
-        commands.post(name: .editorFind, object: replace)
         #endif
     }
 
