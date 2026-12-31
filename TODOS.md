@@ -204,6 +204,7 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[-]` annulé
 
 - [x] Notes de bas de page, alertes GitHub, wikilinks, défilement synchronisé, aide à la saisie, rechercher et remplacer dans la source, images collées (Mac)
 - [ ] Vincent : essayer à la main le défilement synchronisé au trackpad et la saisie de `` ` `` et `~` au clavier français (touches mortes)
+- [ ] iPad : essayer ⌘G / ⇧⌘G en Split et en Source, et « Remplacer » par un seul caractère avec la vraie barre de recherche, y compris après avoir touché le texte
 - [ ] Images collées dans la version App Store : vérifier l'écriture dans `assets/` avec et sans accès accordé au dossier
 
 ## Dette technique & qualité (identifiée le 2026-07-02, socle livré le 2026-07-02 — branch `chore/quality-foundation`)

@@ -356,6 +356,16 @@ extension PreviewPolicyTests {
             return y > 0 ? Math.abs(scrollY - y) : -1;
             """, arguments: [:], in: nil, contentWorld: .page)
         XCTAssertEqual(try XCTUnwrap(drift as? Double), 0, accuracy: 2)
+        // A place reached without any gesture is kept too, not the one of an earlier render.
+        let moved = try await view.callAsyncJavaScript("""
+            const text = 'line\\n\\n'.repeat(200);
+            stopFollowingEditor();
+            renderMarkdown(text); await renderReady;
+            scrollTo(0, 800);
+            renderMarkdown(text + '```js\\nlet a = 1\\n```'); await renderReady;
+            return scrollY;
+            """, arguments: [:], in: nil, contentWorld: .page)
+        XCTAssertEqual(try XCTUnwrap(moved as? Double), 800, accuracy: 2)
         // Plain text has no block positions: its lines share the height.
         let plain = try await view.callAsyncJavaScript("""
             renderMarkdown('one line'); await renderReady;

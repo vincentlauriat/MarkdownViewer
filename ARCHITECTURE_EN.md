@@ -205,11 +205,14 @@ MarkdownViewerQL/                — Quick Look preview extension (macOS, v0.8)
 1. `render.js` puts `data-line` (source line, frontmatter included) on every block. Positions between two blocks are interpolated.
 2. The editor posts `.editorScrolled` with a `ScrollPosition` (fractional line at the top of the pane). `WebView` calls `scrollToLine`, one call at a time, always with the latest position.
 3. The other way, the page sends its line through the `previewScroll` message, only after a gesture of the reader (wheel, touch, keyboard): a render that moves the page does not move the source. The editor ignores the scroll it has just applied, which prevents a loop.
+4. A heading chosen in the outline or a search result ends the following (`stopFollowingEditor`): the next render keeps the page where it is, and puts it back once the diagrams are drawn.
 
 ### Typing help and images
 1. `EditorAssist.swift` computes each change (`TextEdit`) without a view. The macOS and iOS coordinators apply it through the typing path, so native undo works.
 2. `ImageAssets.swift` (macOS) stores pasted or dropped images in `assets/`, never replacing one. An image already below the document's folder is linked without a copy.
-3. Wiki links are resolved relative to the document, with the same access rules as other local links (`PreviewPolicy.local`): no vault search.
+3. Only typed text is completed: `insertText` on macOS, and on iOS neither a paste (`UITextPasteDelegate`) nor a change made while the find bar has the keyboard.
+4. `SearchCommands` (`FindBar.swift`) sends each search command to the source or to the preview; in Split, Find Next goes to the pane searched last.
+5. Wiki links are resolved relative to the document, with the same access rules as other local links (`PreviewPolicy.local`): no vault search.
 
 ### Print / Export PDF
 1. `Cmd+P` (menu command) posts `.printActiveDocument`

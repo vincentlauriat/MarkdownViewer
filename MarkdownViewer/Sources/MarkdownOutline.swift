@@ -230,9 +230,9 @@ enum MarkdownOutline {
 
     /// `---`, `* * *` or `___`
     private static func isRule(_ line: String) -> Bool {
+        guard let first = withoutIndent(line).first, "-*_".contains(first) else { return false }
         let marks = line.filter { !$0.isWhitespace }
-        guard marks.count >= 3, let first = marks.first, "-*_".contains(first) else { return false }
-        return marks.allSatisfy { $0 == first }
+        return marks.count >= 3 && marks.allSatisfy { $0 == first }
     }
 
     /// A setext heading's text line: non-blank, and not something that would make

@@ -478,7 +478,9 @@
                 keptY = null;
                 followEditor();
             }).catch(() => {
-                if (current === revision) target.querySelectorAll('.mermaid').forEach(el => {
+                if (current !== revision) return;
+                keptY = null;
+                target.querySelectorAll('.mermaid').forEach(el => {
                     el.textContent = words.noDiagram;
                 });
             });
