@@ -311,18 +311,18 @@ struct MarkdownEditor: UIViewRepresentable {
         private var commands: NotificationCenter?
         private var syncScroll = false
         private var assist = true
-        private var tokens: [NSObjectProtocol] = []
+        private var tokens: [(NotificationCenter, NSObjectProtocol)] = []
         private var lines: LineIndex?
         private var following = false
 
         init(text: Binding<String>) { self._text = text }
 
-        deinit { tokens.forEach { commands?.removeObserver($0) } }
+        deinit { tokens.forEach { $0.0.removeObserver($0.1) } }
 
         func updateBinding(_ binding: Binding<String>) { _text = binding }
 
         func configure(_ editor: MarkdownEditor) {
-            if commands == nil { commands = editor.commands }
+            commands = editor.commands
             syncScroll = editor.syncScroll
             assist = editor.assist
         }
@@ -365,9 +365,9 @@ struct MarkdownEditor: UIViewRepresentable {
         func observe(_ view: UITextView) {
             guard let commands else { return }
             func on(_ name: Notification.Name, _ action: @escaping @MainActor (Notification) -> Void) {
-                tokens.append(commands.addObserver(forName: name, object: nil, queue: .main) { note in
+                tokens.append((commands, commands.addObserver(forName: name, object: nil, queue: .main) { note in
                     MainActor.assumeIsolated { action(note) }
-                })
+                }))
             }
             on(.formatText) { [weak self, weak view] note in
                 guard let view, view.isFirstResponder, view.markedTextRange == nil,

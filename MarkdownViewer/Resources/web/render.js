@@ -542,18 +542,13 @@
     for (const name of ['wheel', 'touchmove', 'mousedown', 'keydown']) {
         addEventListener(name, () => { readerUntil = performance.now() + 500; }, {passive: true});
     }
-    let reporting = false;
     addEventListener('scroll', () => {
         const handler = window.webkit?.messageHandlers?.previewScroll;
-        if (!handler || reporting || performance.now() > readerUntil) return;
+        if (!handler || performance.now() > readerUntil) return;
         readerUntil = performance.now() + 500;  // the page keeps moving after the fingers left
         editorPosition = null;
-        reporting = true;
-        requestAnimationFrame(() => {
-            reporting = false;
-            const atEnd = scrollY > 0 && scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
-            handler.postMessage({line: interpolate(linePositions(), scrollY, 1, 0), atEnd});
-        });
+        const atEnd = scrollY > 0 && scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
+        handler.postMessage({line: interpolate(linePositions(), scrollY, 1, 0), atEnd});
     }, {passive: true});
 
     window.setFrontmatterVisible = function (visible) {
