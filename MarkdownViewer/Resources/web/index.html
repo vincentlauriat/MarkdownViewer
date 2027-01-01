@@ -88,6 +88,8 @@
             font-size: inherit;
         }
         body.hide-frontmatter .frontmatter { display: none; }
+        .footnotes { font-size: 0.88em; color: var(--fgColor-muted, #777); }
+        .footnotes-sep { display: none; }  /* .footnotes already has a border */
         .code-tools-row { display: none; }
         .code-tools .code-tools-row {
             display: flex;
@@ -117,6 +119,7 @@
     <script src="vendor/dompurify.min.js"></script>
     <script src="vendor/markdown-it.min.js"></script>
     <script src="vendor/markdown-it-task-lists.min.js"></script>
+    <script src="vendor/markdown-it-footnote.min.js"></script>
     <script src="render.js"></script>
 </body>
 </html>

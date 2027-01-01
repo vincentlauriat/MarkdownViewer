@@ -42,6 +42,8 @@ struct ReadingSettings: View {
     @AppStorage("readingStyle") private var style = StoredReading()
     @AppStorage("remoteImagePolicy") private var imagePolicy = ImagePolicy.ask
     @AppStorage("allowHTTPLinks") private var allowHTTP = false
+    @AppStorage("syncScroll") private var syncScroll = true
+    @AppStorage("typingAssist") private var typingAssist = true
 
     var body: some View {
         Form {
@@ -62,6 +64,10 @@ struct ReadingSettings: View {
                 Toggle("Wrap long code lines", isOn: $style.value.wrapCode)
                 Toggle("Show code language and copy button", isOn: $style.value.showCodeTools)
                 Button("Reset Reading Settings") { style = StoredReading() }
+            }
+            Section("Editor") {
+                Toggle("Continue lists and close brackets while typing", isOn: $typingAssist)
+                Toggle("Synchronize scrolling in Split", isOn: $syncScroll)
             }
             Section {
                 Picker("Remote images", selection: $imagePolicy) {

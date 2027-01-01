@@ -114,6 +114,7 @@ final class PreviewPolicyTests: XCTestCase {
         try await check("window.setReadingStyle(\(StoredReading().rawValue)); document.getElementById('content').style.maxWidth === '880px'")
         try await check("!!document.querySelector('.mermaid svg')")
         try await checkMath(in: view)
+        try await checkExtensions(in: view)
         // With Mermaid 10.9.1 this chart looped forever.
         let gantt = """
         ```mermaid
@@ -300,5 +301,78 @@ extension PreviewPolicyTests {
         XCTAssertEqual(many as? Int, 10000, "Later formulas stay as source")
         let escaped = try await view.evaluateJavaScript(#"renderMarkdown('$<img src=x onerror=alert(1)>$'); document.querySelector('#content img') === null"#)
         XCTAssertEqual(escaped as? Bool, true)
+    }
+
+    /// Footnotes, GitHub alerts and wiki links.
+    @MainActor
+    private func checkExtensions(in view: WKWebView) async throws {
+        let cases: [(source: String, check: String)] = [
+            ("a[^1]\n\n[^1]: note", "c.querySelector('.footnotes li').id === 'fn1' && c.querySelector('sup a').hash === '#fn1'"),
+            ("x^[2]", "c.textContent.trim() === 'x^[2]'"),
+            ("> [!WARNING]\n> Hot", "c.querySelector('.markdown-alert-warning').children.length === 2 && !c.querySelector('blockquote')"),
+            ("> [!TIP]", "c.querySelector('blockquote').textContent.trim() === '[!TIP]'"),
+            ("> [!OTHER]\n> a", "!!c.querySelector('blockquote')"),
+            ("[[My Note|label]]", "c.querySelector('a').href === 'mddoc://open/?path=My%2520Note.md' && c.textContent.trim() === 'label'"),
+            ("[[#A title]]\n\n# A title", "c.querySelector('a').getAttribute('href') === '#a-title'"),
+            ("![[pic.png]]", "c.querySelector('img').src.startsWith('mdasset:')"),
+            ("[[javascript:alert(1)]]", "c.querySelector('a').protocol === 'mddoc:'"),
+            ("[[1]](https://example.org)", "c.querySelector('a').href === 'https://example.org/' && c.textContent.trim() === '[1]'"),
+            ("if [[ -f x ]]; `[[a]]`", "!c.querySelector('a')"),
+            ("---\na: 1\n---\n# T\n\n```js\nx\n```", "c.querySelector('h1').dataset.line === '3' && c.querySelector('pre[data-line]').dataset.line === '5'"),
+        ]
+        for item in cases {
+            let value = try await view.callAsyncJavaScript(
+                "renderMarkdown(input, 'ask'); await window.renderReady; const c = document.getElementById('content'); return \(item.check)",
+                arguments: ["input": item.source], in: nil, contentWorld: .page)
+            XCTAssertEqual(value as? Bool, true, item.source)
+        }
+        // The outline numbers the same headings: see testFootnoteAboveARuleIsNotAHeading.
+        for item in EditorAssistTests.footnotes {
+            let titles = try await view.callAsyncJavaScript(
+                "renderMarkdown(input); await renderReady; return [...document.querySelectorAll('[data-slug]')].map(h => h.textContent)",
+                arguments: ["input": item.source], in: nil, contentWorld: .page)
+            XCTAssertEqual(titles as? [String], item.titles, item.source)
+        }
+        // A heading chosen in the outline stays in place during the next render.
+        let kept = try await view.callAsyncJavaScript("""
+            const text = Array.from({length: 60}, (_, i) => '# H' + i + '\\n\\ntext').join('\\n\\n');
+            renderMarkdown(text); await renderReady;
+            scrollToLine(20);
+            const editor = scrollY;
+            scrollToHeadingIndex(40);
+            const heading = scrollY;
+            renderMarkdown(text + 'x'); await renderReady;
+            return editor > 0 && heading > editor && Math.abs(scrollY - heading) < 2;
+            """, arguments: [:], in: nil, contentWorld: .page)
+        XCTAssertEqual(kept as? Bool, true, "The preview went back to the editor's line")
+        // Diagrams drawn again above it do not move it either, even near the end of the page.
+        let drift = try await view.callAsyncJavaScript("""
+            const graph = '```mermaid\\ngraph TD\\n' + Array.from({length: 12}, (_, i) => `A${i}-->A${i + 1}`).join('\\n') + '\\n```\\n\\n';
+            const text = '# top\\n\\n' + graph + graph + '# Last\\n\\n' + 'x\\n\\n'.repeat(15);
+            renderMarkdown(text); await renderReady;
+            scrollToHeadingIndex(1);
+            const y = scrollY;
+            renderMarkdown(text + 'y'); renderMarkdown(text + 'yz'); await renderReady;
+            return y > 0 ? Math.abs(scrollY - y) : -1;
+            """, arguments: [:], in: nil, contentWorld: .page)
+        XCTAssertEqual(try XCTUnwrap(drift as? Double), 0, accuracy: 2)
+        // A place reached without any gesture is kept too, not the one of an earlier render.
+        let moved = try await view.callAsyncJavaScript("""
+            const text = 'line\\n\\n'.repeat(200);
+            stopFollowingEditor();
+            renderMarkdown(text); await renderReady;
+            scrollTo(0, 800);
+            renderMarkdown(text + '```js\\nlet a = 1\\n```'); await renderReady;
+            return scrollY;
+            """, arguments: [:], in: nil, contentWorld: .page)
+        XCTAssertEqual(try XCTUnwrap(moved as? Double), 800, accuracy: 2)
+        // Plain text has no block positions: its lines share the height.
+        let plain = try await view.callAsyncJavaScript("""
+            renderMarkdown('one line'); await renderReady;
+            renderPlain(Array.from({length: 300}, (_, i) => 'line ' + i).join('\\n'));
+            scrollToLine(150);
+            return scrollY / document.documentElement.scrollHeight;
+            """, arguments: [:], in: nil, contentWorld: .page)
+        XCTAssertEqual(try XCTUnwrap(plain as? Double), 0.5, accuracy: 0.05)
     }
 }

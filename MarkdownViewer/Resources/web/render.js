@@ -3,8 +3,10 @@
 
     const target = document.getElementById('content');
     const words = /^fr\b/i.test(navigator.language)
-        ? { copy: 'Copier', copied: 'Copié', copyBlock: 'Copier le bloc de code', noDiagram: 'Diagramme indisponible' }
-        : { copy: 'Copy', copied: 'Copied', copyBlock: 'Copy code block', noDiagram: 'Diagram unavailable' };
+        ? { copy: 'Copier', copied: 'Copié', copyBlock: 'Copier le bloc de code', noDiagram: 'Diagramme indisponible',
+            note: 'Note', tip: 'Conseil', important: 'Important', warning: 'Avertissement', caution: 'Attention' }
+        : { copy: 'Copy', copied: 'Copied', copyBlock: 'Copy code block', noDiagram: 'Diagram unavailable',
+            note: 'Note', tip: 'Tip', important: 'Important', warning: 'Warning', caution: 'Caution' };
 
     const md = window.markdownit({
         html: false,
@@ -25,6 +27,79 @@
     if (window.markdownitTaskLists) {
         md.use(window.markdownitTaskLists, { enabled: true, label: true, lineNumber: false });
     }
+    if (window.markdownitFootnote) {
+        // As on GitHub: [^1] only, so that "x^[2]" stays text.
+        md.use(window.markdownitFootnote).disable('footnote_inline');
+    }
+
+    // GitHub alerts: a top-level quote whose first line is only [!NOTE], [!TIP]…
+    md.core.ruler.after('block', 'alerts', function (state) {
+        const tokens = state.tokens;
+        for (let i = 0; i + 2 < tokens.length; i++) {
+            if (tokens[i].type !== 'blockquote_open' || tokens[i].level || tokens[i + 2].type !== 'inline') continue;
+            const inline = tokens[i + 2];
+            const mark = inline.content.match(/^\[!(note|tip|important|warning|caution)\][ \t]*(?:\n|$)/i);
+            if (!mark) continue;
+            const close = tokens.findIndex((t, n) => n > i && t.type === 'blockquote_close' && !t.level);
+            const kind = mark[1].toLowerCase();
+            const rest = inline.content.slice(mark[0].length);
+            if (!rest && close === i + 4) continue;  // nothing but the mark: a plain quote
+            inline.content = rest;
+            tokens[i].tag = tokens[close].tag = 'div';
+            tokens[i].attrJoin('class', 'markdown-alert markdown-alert-' + kind);
+            tokens[i].meta = {alert: kind};
+            if (!inline.content) tokens.splice(i + 1, 3);
+        }
+    });
+    md.renderer.rules.blockquote_open = (tokens, i, options, env, self) => self.renderToken(tokens, i, options) +
+        (tokens[i].meta?.alert ? '<p class="markdown-alert-title">' + words[tokens[i].meta.alert] + '</p>\n' : '');
+
+    // [[Note]], [[Note|label]], [[Note#Heading]], [[#Heading]] and ![[image.png]].
+    // Paths are relative to the document, like every other local link.
+    md.inline.ruler.before('link', 'wikilink', function (state, silent) {
+        const image = state.src[state.pos] === '!';
+        const start = state.pos + (image ? 1 : 0);
+        if (!state.src.startsWith('[[', start) || state.linkLevel > 0) return false;
+        const match = /^\[\[([^\[\]\n|]+)(?:\|([^\[\]\n]+))?\]\](?![(\[])/.exec(state.src.slice(start, start + 1000));
+        if (!match || start + match[0].length > state.posMax) return false;
+        const name = match[1];
+        // "[[ -f x ]]" is shell, "[[1]]" may be a reference defined below, [[_TOC_]] a GitLab mark.
+        if (name !== name.trim() || /^_?toc_?$/i.test(name) ||
+            state.env.references?.[md.utils.normalizeReference(name)]) return false;
+        const hash = name.indexOf('#');
+        const path = hash < 0 ? name : name.slice(0, hash);
+        const encoded = path.split('/').map(encodeURIComponent).join('/');
+        const picture = image && /\.(?:png|jpe?g|gif|webp|heic|avif)$/i.test(path);
+        if (!silent) {
+            if (picture) {
+                const token = state.push('image', 'img', 0);
+                token.attrs = [['src', encoded]];
+                token.content = path;
+            } else {
+                const file = !path || /\.(?:md|markdown|mdown)$/i.test(path) ? encoded : encoded + '.md';
+                const anchor = hash < 0 ? '' : '#' + encodeURIComponent(slugify(name.slice(hash + 1)));
+                state.push('link_open', 'a', 1).attrs = [['href', file + anchor]];
+                // Not 'text': the typographer would rewrite "../x".
+                state.push('text_special', '', 0).content = (match[2] || name.replace(/^#/, '')).trim();
+                state.push('link_close', 'a', -1);
+            }
+        }
+        state.pos = start + match[0].length;
+        return true;
+    });
+
+    // Source line of each block, for the synchronized scrolling of the Split mode.
+    md.core.ruler.push('source_lines', function (state) {
+        const offset = state.env.firstLine || 0;
+        for (const token of state.tokens) {
+            if (token.map && token.nesting >= 0 && token.type !== 'inline') {
+                token.attrSet('data-line', String(token.map[0] + offset));
+            }
+        }
+    });
+    const fence = md.renderer.rules.fence;
+    md.renderer.rules.fence = (tokens, i, options, env, self) =>
+        fence(tokens, i, options, env, self).replace(/^<pre/, '<pre data-line="' + tokens[i].attrGet('data-line') + '"');
 
     // Take formulas out before Markdown reads their backslashes, underscores and
     // quotes. They stay as readable source until KaTeX replaces them.
@@ -44,7 +119,8 @@
         return '<span class="md-math"' + (display ? ' data-display' : '') + '>' + escapeHtml(raw) + '</span>';
     }
     md.renderer.rules.math_inline = (tokens, i) => mathHTML(tokens[i].content, tokens[i].meta.display);
-    md.renderer.rules.math_block = (tokens, i) => '<p>' + mathHTML(tokens[i].content, true) + '</p>\n';
+    md.renderer.rules.math_block = (tokens, i) =>
+        '<p data-line="' + tokens[i].attrGet('data-line') + '">' + mathHTML(tokens[i].content, true) + '</p>\n';
 
     md.inline.ruler.before('escape', 'math', function (state, silent) {
         const src = state.src;
@@ -128,6 +204,9 @@
         pre.style.whiteSpace = 'pre-wrap';
         pre.textContent = text;
         target.replaceChildren(pre);
+        // No block has a position here: the lines share the height.
+        lineCount = text.split('\n').length;
+        positionsKey = keptY = null;
     }
 
     function setHTML(el, html, images) {
@@ -159,7 +238,7 @@
                     try { slug = decodeURIComponent(href.slice(1)); } catch { return; }
                     const heading = Array.from(target.querySelectorAll('[data-slug]')).find(h => h.dataset.slug === slug);
                     if (heading) heading.scrollIntoView({behavior: 'auto'});
-                    else if (/^md-heading-\d+$/.test(slug)) document.getElementById(slug)?.scrollIntoView();
+                    else if (/^(?:md-heading-\d+|fn(?:ref)?\d+(?::\d+)?)$/.test(slug)) document.getElementById(slug)?.scrollIntoView();
                 });
             } else if (!/^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(href)) {
                 link.href = 'mddoc://open/?path=' + encodeURIComponent(href);
@@ -187,6 +266,7 @@
             wrapper.className = 'mermaid';
             wrapper.id = 'mermaid-' + (++mermaidCounter);
             wrapper.textContent = code.textContent;
+            wrapper.dataset.line = code.parentElement.dataset.line;
             code.parentElement.replaceWith(wrapper);
         });
         // One at a time: a diagram that fails must not take the others with it.
@@ -242,6 +322,10 @@
     // and list items, which MarkdownOutline.swift does not count — numbering those
     // too would shift every following index and scroll to the wrong heading. It also
     // excludes the frontmatter <aside> for free.
+    function slugify(text) {
+        return text.trim().toLowerCase().replace(/[^\p{L}\p{N}\p{M} _-]/gu, '').replace(/ /g, '-');
+    }
+
     function assignHeadingIds() {
         const headings = target.querySelectorAll(
             ':scope > h1, :scope > h2, :scope > h3, :scope > h4, :scope > h5, :scope > h6'
@@ -249,7 +333,7 @@
         const used = new Set();
         headings.forEach((el, i) => {
             el.id = 'md-heading-' + i;
-            const base = el.textContent.trim().toLowerCase().replace(/[^\p{L}\p{N}\p{M} _-]/gu, '').replace(/ /g, '-');
+            const base = slugify(el.textContent);
             let slug = base;
             for (let n = 1; used.has(slug); n++) slug = base + '-' + n;
             el.dataset.slug = slug;
@@ -356,6 +440,9 @@
             return false;
         }
         const work = [];
+        // Until its diagrams are drawn, the page may be too short to stay where it was.
+        if (!editorPosition) keptY ??= scrollY;
+        const firstLine = text.slice(0, text.length - body.length).split('\n').length - 1;
         const diagrams = /(?:```|~~~)\s*mermaid\b/i.test(body);
         const code = yaml !== null || /(?:```|~~~)\s*[\w-]+/.test(body);
         if (code && !window.hljs) work.push(load('highlight'));
@@ -367,8 +454,10 @@
                 html += '<aside class="frontmatter"><pre><code class="language-yaml">'
                       + escapeHtml(yaml) + '</code></pre></aside>';
             }
-            const blocked = setHTML(target, html + md.render(body), images);
+            const blocked = setHTML(target, html + md.render(body, {firstLine}), images);
             assignHeadingIds();
+            lineCount = firstLine + body.split('\n').length;
+            followEditor();
             return blocked;
         };
         try {
@@ -384,8 +473,14 @@
                 }
                 if (math && window.katex) renderMath();
                 if (diagrams) await transformMermaid();
+                if (current !== revision) return;
+                if (keptY !== null && keptY !== scrollY) scrollTo(scrollX, keptY);
+                keptY = null;
+                followEditor();
             }).catch(() => {
-                if (current === revision) target.querySelectorAll('.mermaid').forEach(el => {
+                if (current !== revision) return;
+                keptY = null;
+                target.querySelectorAll('.mermaid').forEach(el => {
                     el.textContent = words.noDiagram;
                 });
             });
@@ -401,9 +496,76 @@
     // CoreAnimation blit path that aborts on the macOS 26.5 / 27 seeds (see the
     // crash-workaround comments in WebView.swift). Never switch this to 'smooth'.
     window.scrollToHeadingIndex = function (index) {
+        stopFollowingEditor();
         const el = document.getElementById('md-heading-' + index);
         if (el) el.scrollIntoView({ behavior: 'auto', block: 'start' });
     };
+
+    // --- Synchronized scrolling (Split mode) ---
+    let lineCount = 0;
+    let editorPosition = null;  // where the editor asked to be, until the reader scrolls the page
+    let readerUntil = 0;
+    let keptY = null;  // where the page was before a render still in progress
+
+    /// [line, y] pairs in increasing order. Footnotes are shown away from their source line.
+    let positions, positionsKey;
+    function linePositions() {
+        // Kept until a render, a new width, or an image or diagram that changes the height.
+        const key = [revision, target.offsetWidth, document.documentElement.scrollHeight].join();
+        if (key === positionsKey) return positions;
+        const points = [[0, 0]];
+        for (const el of target.querySelectorAll('[data-line]')) {
+            if (el.closest('.footnotes')) continue;
+            const line = Number(el.dataset.line), y = el.getBoundingClientRect().top + scrollY;
+            const last = points[points.length - 1];
+            if (line > last[0] && y >= last[1]) points.push([line, y]);
+        }
+        points.push([Math.max(lineCount, points[points.length - 1][0] + 1), document.documentElement.scrollHeight]);
+        positionsKey = key;
+        return positions = points;
+    }
+
+    function interpolate(points, value, from, to) {
+        let low = 0, high = points.length - 1;
+        while (high - low > 1) {
+            const middle = (low + high) >> 1;
+            if (points[middle][from] <= value) low = middle; else high = middle;
+        }
+        const a = points[low], b = points[high];
+        const part = b[from] > a[from] ? (value - a[from]) / (b[from] - a[from]) : 0;
+        return a[to] + Math.min(Math.max(part, 0), 1) * (b[to] - a[to]);
+    }
+
+    function followEditor() {
+        if (!editorPosition) return;
+        const {line, atEnd} = editorPosition;
+        // Instant, like scrollToHeadingIndex.
+        scrollTo(scrollX, atEnd ? document.documentElement.scrollHeight : interpolate(linePositions(), line, 0, 1));
+    }
+
+    /// Put this source line (0-based, with a fraction) at the top of the page.
+    window.scrollToLine = function (line, atEnd = false) {
+        readerUntil = 0;
+        editorPosition = {line, atEnd};
+        keptY = null;
+        followEditor();
+    };
+
+    /// The page was moved on purpose, to a heading or a search result: the next render keeps it there.
+    window.stopFollowingEditor = function () { editorPosition = keptY = null; };
+
+    // Report only what the reader does: a render also moves the page.
+    for (const name of ['wheel', 'touchmove', 'mousedown', 'keydown']) {
+        addEventListener(name, () => { readerUntil = performance.now() + 500; keptY = null; }, {passive: true});
+    }
+    addEventListener('scroll', () => {
+        const handler = window.webkit?.messageHandlers?.previewScroll;
+        if (!handler || performance.now() > readerUntil) return;
+        readerUntil = performance.now() + 500;  // the page keeps moving after the fingers left
+        editorPosition = null;
+        const atEnd = scrollY > 0 && scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
+        handler.postMessage({line: interpolate(linePositions(), scrollY, 1, 0), atEnd});
+    }, {passive: true});
 
     window.setFrontmatterVisible = function (visible) {
         document.body.classList.toggle('hide-frontmatter', !visible);

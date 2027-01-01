@@ -14,6 +14,8 @@ struct ContentView: View {
     #endif
     @AppStorage("remoteImagePolicy") private var imagePolicy = ImagePolicy.ask
     @AppStorage("allowHTTPLinks") private var allowHTTP = false
+    @AppStorage("syncScroll") private var syncScroll = true
+    @AppStorage("typingAssist") private var typingAssist = true
     @State private var loadOnce = false
     @State private var remoteImages = false
     @State private var simplified = false
@@ -272,9 +274,7 @@ struct ContentView: View {
 
     var body: some View {
         watchedContent
-        .onReceive(commands.publisher(for: .toggleFindBar)) { _ in
-            if showFind { showFind = false; findQuery = "" } else { showFind = true }
-        }
+        .modifier(SearchCommands(commands: commands, mode: effectiveMode, showFind: $showFind, query: $findQuery))
         .onReceive(commands.publisher(for: .toggleViewMode)) { _ in
             // Cycle uniquement parmi les modes disponibles pour la plateforme
             let modes = availableModes
@@ -313,7 +313,13 @@ struct ContentView: View {
         WebView(markdown: document.text, zoom: zoomRatio, theme: renderTheme, commands: commands,
                 showFrontmatter: showFrontmatter, fileURL: fileURL,
                 imagePolicy: imagePolicy == .ask && loadOnce ? .allow : imagePolicy,
-                allowHTTP: allowHTTP, reading: reading)
+                allowHTTP: allowHTTP, reading: reading,
+                syncScroll: syncScroll && effectiveMode == .split)
+    }
+
+    private var editor: MarkdownEditor {
+        MarkdownEditor(text: editorText, highlightCurrentLine: highlightCurrentLine, commands: commands,
+                       syncScroll: syncScroll && effectiveMode == .split, assist: typingAssist, fileURL: fileURL)
     }
 
     @ViewBuilder
@@ -322,18 +328,17 @@ struct ContentView: View {
         case .preview:
             preview
         case .code:
-            MarkdownEditor(text: editorText, highlightCurrentLine: highlightCurrentLine)
+            editor
         case .split:
             #if os(macOS)
             HSplitView {
-                MarkdownEditor(text: editorText, highlightCurrentLine: highlightCurrentLine)
+                editor
                     .frame(minWidth: 240)
                 preview
                     .frame(minWidth: 240)
             }
             #else
-            AdaptiveSplitView(text: editorText, highlightCurrentLine: highlightCurrentLine,
-                              preview: preview)
+            AdaptiveSplitView(editor: editor, preview: preview)
             #endif
         }
     }
@@ -465,15 +470,15 @@ struct ContentView: View {
         // Find and print otherwise need a hardware keyboard (⌘F, ⌘P).
         ToolbarItem(placement: .primaryAction) {
             Menu {
-                Button { showFind = true } label: { Label("Find…", systemImage: "magnifyingglass") }
+                Button { effectiveMode == .code ? post(.toggleFindBar) : (showFind = true) } label: { Label("Find…", systemImage: "magnifyingglass") }
                 Button { post(.printActiveDocument) } label: { Label("Print…", systemImage: "printer") }
+                    .disabled(effectiveMode == .code)
                 Button { post(.exportPDFActiveDocument) } label: { Label("Export as PDF…", systemImage: "arrow.down.doc") }
+                    .disabled(effectiveMode == .code)
             } label: {
                 Image(systemName: "ellipsis.circle")
             }
             .accessibilityLabel(Text("More actions"))
-            // No WebView exists in the Code hierarchy — nothing to find, print or export.
-            .disabled(effectiveMode == .code)
         }
         #endif
         #if os(macOS)

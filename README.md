@@ -37,12 +37,17 @@ It is a true native macOS document app — multi‑window, multi‑file, dark‑
 | 🧮 **Math** | Inline `$E=mc^2$` and display `$$ … $$` via KaTeX, matrices included; `$5 and $10` stays text |
 | 📊 **Diagrams** | Mermaid flowcharts, sequence, class and Gantt diagrams, file trees…; one broken diagram leaves the others intact |
 | ☑️ **Task lists** | Render `- [x]` / `- [ ]` natively |
+| 💬 **Notes and alerts** | Footnotes (`[^1]`) and GitHub alerts (`> [!NOTE]`, `[!TIP]`, `[!WARNING]`…) |
+| 🔗 **Wiki links** | `[[Note]]`, `[[Note\|label]]`, `[[#Heading]]` and `![[image.png]]`, relative to the document |
 | 🔍 **Find** | `Cmd+F` opens a native search bar, `Cmd+G` / `Cmd+Shift+G` to navigate |
 | 🗂️ **Document outline** | Toolbar menu lists the document's headings (indented by level) — pick one to jump straight to it |
 | 🖨️ **Print / Export PDF** | `Cmd+P` uses the native print dialog (the standard "Save as PDF" works), or *File → Export as PDF…* / the toolbar button to save a PDF directly without the print dialog. Paper is always dark text on white, whatever the window's theme |
 | 📊 **Word count & reading time** | A status bar under the preview shows the document's word count and estimated reading time |
 | 💾 **Save As…** | Always-visible *File → Save As…* item to save the current document to a new location (the native alternate hidden behind ⌥ still works too) |
 | ✏️ **Editor mode** | Toggle Preview / Split / Source via the toolbar, or the bottom bar on iPhone and iPad (`Cmd+/` cycles), syntax-highlighted `NSTextView`, native Cmd+S / dirty indicator / undo / redo |
+| ↕️ **Synchronized Split** | Source and preview scroll together, in both directions. Can be turned off in Settings or from *View* |
+| ⌨️ **Typing help** | Lists and quotes continue on Return, brackets close, `⌘B` / `⌘I` / `⇧⌘K` for bold, italic and link. *Find and Replace* in the source with `⌥⌘F` |
+| 🖼️ **Paste images** | On the Mac, paste or drop an image in the source: it is saved in `assets/` next to the document and linked |
 | 📐 **Line numbers gutter** | Native `NSRulerView` gutter on Source and Split modes — width grows with the document, soft-wrapped continuations are not numbered (Xcode / VS Code convention) |
 | 🎯 **Current-line highlight** | The cursor's line number is rendered in bold + accent color in the gutter, follows the caret in real time. Toggle from *View* if you prefer it off |
 | 📌 **Default app** | Offers to become the default app for Markdown files when it is not, from a bar you can dismiss for good or from Settings |
@@ -140,6 +145,8 @@ From now on, double‑clicking any `.md` opens it in MarkdownViewer in a new win
 │   ├── render.js                                  │
 │   └── vendor/                                    │
 │       ├── markdown-it · markdown-it-task-lists   │
+│       ├── markdown-it-footnote                   │
+│       ├── markdown-it-footnote                   │
 │       ├── highlight.js + GitHub themes           │
 │       ├── katex + fonts                          │
 │       ├── mermaid                                │

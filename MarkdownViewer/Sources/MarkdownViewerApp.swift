@@ -113,6 +113,7 @@ extension FocusedValues {
 
 private struct DocumentCommands: Commands {
     @FocusedValue(\.documentCommands) private var center
+    @AppStorage("syncScroll") private var syncScroll = true
 
     var body: some Commands {
         CommandGroup(after: .toolbar) {
@@ -134,6 +135,7 @@ private struct DocumentCommands: Commands {
             Button("Toggle Focus Mode") { post(.toggleFocusMode) }
                 .keyboardShortcut("f", modifiers: [.command, .shift])
             Button("Toggle Current-Line Highlight") { post(.toggleCurrentLineHighlight) }
+            Toggle("Synchronize Scrolling in Split", isOn: $syncScroll)
         }
 
         CommandGroup(replacing: .printItem) {
@@ -145,16 +147,27 @@ private struct DocumentCommands: Commands {
         CommandGroup(replacing: .textEditing) {
             Button("Find…") { post(.toggleFindBar) }
                 .keyboardShortcut("f", modifiers: .command)
+            Button("Find and Replace in Source…") { post(.findAndReplace) }
+                .keyboardShortcut("f", modifiers: [.command, .option])
             Button("Find Next") { post(.findNext) }
                 .keyboardShortcut("g", modifiers: .command)
             Button("Find Previous") { post(.findPrevious) }
                 .keyboardShortcut("g", modifiers: [.command, .shift])
         }
 
+        // Only the source editor answers, when it has the keyboard.
+        CommandMenu("Format") {
+            Button("Bold") { post(.formatText, FormatCommand.bold) }
+                .keyboardShortcut("b", modifiers: .command)
+            Button("Italic") { post(.formatText, FormatCommand.italic) }
+                .keyboardShortcut("i", modifiers: .command)
+            Button("Link") { post(.formatText, FormatCommand.link) }
+                .keyboardShortcut("k", modifiers: [.command, .shift])
+        }
     }
 
-    private func post(_ name: Notification.Name) {
-        center?.post(name: name, object: nil)
+    private func post(_ name: Notification.Name, _ object: Any? = nil) {
+        center?.post(name: name, object: object)
     }
 }
 
@@ -260,6 +273,11 @@ extension Notification.Name {
     static let reloadActiveDocument = Notification.Name("MarkdownViewer.reloadActiveDocument")
     static let printActiveDocument = Notification.Name("MarkdownViewer.printActiveDocument")
     static let toggleFindBar = Notification.Name("MarkdownViewer.toggleFindBar")
+    static let findAndReplace = Notification.Name("MarkdownViewer.findAndReplace")
+    static let editorFind = Notification.Name("MarkdownViewer.editorFind")
+    static let formatText = Notification.Name("MarkdownViewer.formatText")
+    static let editorScrolled = Notification.Name("MarkdownViewer.editorScrolled")
+    static let previewScrolled = Notification.Name("MarkdownViewer.previewScrolled")
     static let findRequest = Notification.Name("MarkdownViewer.findRequest")
     static let findNext = Notification.Name("MarkdownViewer.findNext")
     static let findPrevious = Notification.Name("MarkdownViewer.findPrevious")

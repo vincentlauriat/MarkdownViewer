@@ -57,6 +57,8 @@
 │   ├── render.js                                 │
 │   └── vendor/                                   │
 │       ├── markdown-it · markdown-it-task-lists  │
+│       ├── markdown-it-footnote                  │
+│       ├── markdown-it-footnote                  │
 │       ├── highlight.js + thèmes GitHub          │
 │       ├── katex + fonts                        │
 │       ├── mermaid                               │
@@ -210,6 +212,19 @@ MarkdownViewerQL/                — extension Quick Look (macOS, v0.8)
 1. **Symptôme** : `SIGABRT` côté système dans QuartzCore pendant le scroll d'un document (surtout visible en mode Split) sur Apple Silicon M4 — `Function image_rect_blit_frag_lph was not found in the library`. La fonction manquante est le variant **half-float / EDR** du shader de blit de CoreAnimation ; reproduit sur macOS 26.5.1 (release) et 27.0 (beta). Aucune frame MarkdownViewer dans la pile fautive : le défaut est dans l'OS (remonté à Apple, voir `docs/apple-feedback-coreanimation-crash.md`).
 2. **Mitigation couche 1 — WebView opaque** : `drawsBackground=false` retiré, `underPageBackgroundColor` posé selon le thème, et `index.html` utilise des fonds solides thématisés (`#ffffff` / `#0d1117`) pour que le compositing utilise un blit copie simple au lieu de l'alpha blending.
 3. **Mitigation couche 2 — épinglage sRGB 8-bit** (celle qui a marché) : `pinSRGBColorSpace()` pose `window.colorSpace = .sRGB` et le `contentsFormat = .RGBA8Uint` de la layer, routant CoreAnimation vers les shaders 8-bit standard qui existent. Inconvénient : la fenêtre rend sans wide-gamut/EDR — sans importance pour un lecteur markdown.
+
+### Défilement synchronisé en Split
+1. `render.js` pose `data-line` (ligne source, frontmatter compris) sur chaque bloc. Entre deux blocs, la position est interpolée.
+2. L'éditeur poste `.editorScrolled` avec un `ScrollPosition` (ligne fractionnaire en haut du volet). `WebView` appelle `scrollToLine`, un appel à la fois, toujours avec la dernière position.
+3. Dans l'autre sens, la page envoie sa ligne par le message `previewScroll`, uniquement après un geste du lecteur (molette, doigt, clavier) : un rendu qui déplace la page ne déplace pas la source. L'éditeur ignore le défilement qu'il vient d'appliquer, ce qui évite la boucle.
+4. Un titre choisi dans le plan ou un résultat de recherche arrête le suivi (`stopFollowingEditor`) : le rendu suivant laisse la page en place, et l'y remet une fois les diagrammes dessinés.
+
+### Aide à la saisie et images
+1. `EditorAssist.swift` calcule chaque modification (`TextEdit`) sans vue. Les coordinateurs macOS et iOS l'appliquent par le chemin de la frappe, donc avec l'annulation native.
+2. `ImageAssets.swift` (macOS) range les images collées ou déposées dans `assets/`, sans jamais en remplacer une. Une image déjà sous le dossier du document est liée sans copie.
+3. Seul le texte tapé est complété : `insertText` sur macOS et, sur iOS, ni un collage (`UITextPasteDelegate`) ni un changement fait pendant que la barre de recherche a le clavier.
+4. `SearchCommands` (`FindBar.swift`) envoie chaque commande de recherche à la source ou à l'aperçu ; en Split, « Rechercher le suivant » va au volet cherché en dernier.
+5. Les wikilinks sont résolus par rapport au document, avec les mêmes règles d'accès que les autres liens locaux (`PreviewPolicy.local`) : aucune recherche dans un coffre.
 
 ### Print / Export PDF
 1. `Cmd+P` (commande menu) poste `.printActiveDocument`
